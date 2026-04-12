@@ -1,0 +1,113 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  ParseIntPipe,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import { ReservasService } from './reservas.service';
+import { CrearReservaDto } from './reservas.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { IsOptional, IsString } from 'class-validator';
+
+class RechazarDto {
+  @IsOptional()
+  @IsString()
+  motivo?: string;
+}
+
+const multerConfig = {
+  storage: diskStorage({
+    destination: process.env.UPLOAD_PATH || './uploads',
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+      cb(null, `comprobante-${uniqueSuffix}${extname(file.originalname)}`);
+    },
+  }),
+  fileFilter: (req, file, cb) => {
+    const allowed = /jpeg|jpg|png|gif|webp/;
+    const valid =
+      allowed.test(extname(file.originalname).toLowerCase()) &&
+      allowed.test(file.mimetype);
+    if (valid) {
+      cb(null, true);
+    } else {
+      cb(new BadRequestException('Solo se permiten imágenes (jpg, png, gif, webp)'), false);
+    }
+  },
+  limits: { fileSize: 5 * 1024 * 1024 },
+};
+
+@Controller('reservas')
+export class ReservasController {
+  constructor(private reservasService: ReservasService) {}
+
+  // ─── Público: mis reservas por teléfono ─────────────────────────────────
+  // IMPORTANTE: debe estar ANTES de @Get(':id') para evitar conflicto de rutas
+  @Get('mis')
+  misReservas(@Query('telefono') telefono: string) {
+    if (!telefono) throw new BadRequestException('Parámetro telefono requerido');
+    return this.reservasService.misReservas(telefono);
+  }
+
+  // ─── Público: crear reserva ──────────────────────────────────────────────
+  @Post()
+  crear(@Body() dto: CrearReservaDto) {
+    return this.reservasService.crear(dto);
+  }
+
+  // ─── Público: detalle de reserva ─────────────────────────────────────────
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.reservasService.findOne(id);
+  }
+
+  // ─── Público: subir comprobante ──────────────────────────────────────────
+  @Post(':id/comprobante')
+  @UseInterceptors(FileInterceptor('comprobante', multerConfig))
+  async subirComprobante(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No se recibió ningún archivo');
+    const url = `/uploads/${file.filename}`;
+    return this.reservasService.subirComprobante(id, url);
+  }
+
+  // ─── Admin: listar todas (con filtros) ───────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  listarTodas(
+    @Query('estado') estado?: string,
+    @Query('fecha') fecha?: string,
+  ) {
+    return this.reservasService.listarTodas({ estado, fecha });
+  }
+
+  // ─── Admin: aprobar ──────────────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/aprobar')
+  aprobar(@Param('id', ParseIntPipe) id: number) {
+    return this.reservasService.aprobar(id);
+  }
+
+  // ─── Admin: rechazar ─────────────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/rechazar')
+  rechazar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: RechazarDto,
+  ) {
+    return this.reservasService.rechazar(id, body.motivo);
+  }
+}

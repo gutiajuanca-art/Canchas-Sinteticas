@@ -1,0 +1,122 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+
+@Injectable()
+export class CanchasService {
+  constructor(private prisma: PrismaService) {}
+
+  async findAll() {
+    return this.prisma.cancha.findMany({
+      where: { activa: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async findAllAdmin() {
+    return this.prisma.cancha.findMany({
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async findOne(id: number) {
+    const cancha = await this.prisma.cancha.findUnique({ where: { id } });
+    if (!cancha) throw new NotFoundException('Cancha no encontrada');
+    return cancha;
+  }
+
+  async crear(data: {
+    nombre: string;
+    descripcion?: string;
+    capacidad?: string;
+    deportes?: string;
+    dimensiones?: string;
+    precio_por_hora: number;
+    yape_numero?: string;
+    foto_url?: string;
+  }) {
+    return this.prisma.cancha.create({ data: data as any });
+  }
+
+  async actualizar(
+    id: number,
+    data: {
+      nombre?: string;
+      descripcion?: string;
+      capacidad?: string;
+      deportes?: string;
+      dimensiones?: string;
+      precio_por_hora?: number;
+      yape_numero?: string;
+      foto_url?: string;
+    },
+  ) {
+    await this.findOne(id);
+    return this.prisma.cancha.update({ where: { id }, data: data as any });
+  }
+
+  async toggleActiva(id: number) {
+    const cancha = await this.findOne(id);
+    return this.prisma.cancha.update({
+      where: { id },
+      data: { activa: !cancha.activa },
+    });
+  }
+
+  async getDisponibilidad(canchaId: number, fecha: string) {
+    const cancha = await this.findOne(canchaId);
+    const todosLosSlots = Array.from({ length: 17 }, (_, i) => i + 6);
+    const fechaDate = new Date(fecha + 'T00:00:00.000Z');
+
+    const reservasOcupadas = await this.prisma.reserva.findMany({
+      where: {
+        cancha_id: canchaId,
+        fecha: fechaDate,
+        estado: { in: ['confirmada', 'validando'] },
+      },
+      select: { hora_inicio: true, hora_fin: true },
+    });
+
+    const horasOcupadas = new Set<number>();
+    for (const r of reservasOcupadas) {
+      for (let h = r.hora_inicio; h < r.hora_fin; h++) {
+        horasOcupadas.add(h);
+      }
+    }
+
+    const slots = todosLosSlots.map((hora) => ({
+      hora_inicio: hora,
+      hora_fin: hora + 1,
+      disponible: !horasOcupadas.has(hora),
+      label: `${hora}:00 - ${hora + 1}:00`,
+    }));
+
+    return { cancha, fecha, slots };
+  }
+
+  async subirFoto(id: number, fotoUrl: string) {
+    await this.findOne(id);
+    return this.prisma.cancha.update({
+      where: { id },
+      data: { foto_url: fotoUrl },
+    });
+  }
+
+  async bloquearManual(canchaId: number, fecha: string, horaInicio: number, adminId: number) {
+    await this.findOne(canchaId);
+    const fechaDate = new Date(fecha + 'T00:00:00.000Z');
+
+    return this.prisma.reserva.create({
+      data: {
+        cancha_id: canchaId,
+        cliente_nombre: 'BLOQUEADO (Admin)',
+        telefono: '000000000',
+        fecha: fechaDate,
+        hora_inicio: horaInicio,
+        hora_fin: horaInicio + 1,
+        estado: 'confirmada',
+        monto: 0,
+        notas: 'Bloqueado manualmente por el administrador',
+      },
+    });
+  }
+}

@@ -1,0 +1,167 @@
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { EventsGateway } from '../websockets/events.gateway';
+import { CrearReservaDto } from './reservas.dto';
+
+@Injectable()
+export class ReservasService {
+  constructor(
+    private prisma: PrismaService,
+    private eventsGateway: EventsGateway,
+  ) {}
+
+  async crear(dto: CrearReservaDto) {
+    const { cancha_id, fecha, hora_inicio } = dto;
+    const hora_fin = hora_inicio + 1;
+    const fechaDate = new Date(fecha + 'T00:00:00.000Z');
+
+    const cancha = await this.prisma.cancha.findUnique({ where: { id: cancha_id } });
+    if (!cancha) throw new NotFoundException('Cancha no encontrada');
+    if (!cancha.activa) throw new BadRequestException('Cancha no disponible');
+
+    // Anti-doble-reserva
+    const conflicto = await this.prisma.reserva.findFirst({
+      where: {
+        cancha_id,
+        fecha: fechaDate,
+        estado: { in: ['confirmada', 'validando'] },
+        AND: [
+          { hora_inicio: { lt: hora_fin } },
+          { hora_fin: { gt: hora_inicio } },
+        ],
+      },
+    });
+
+    if (conflicto) {
+      throw new ConflictException(
+        `El horario ${hora_inicio}:00 - ${hora_fin}:00 ya está reservado`,
+      );
+    }
+
+    const reserva = await this.prisma.reserva.create({
+      data: {
+        cancha_id,
+        cliente_nombre: dto.cliente_nombre,
+        telefono: dto.telefono,
+        fecha: fechaDate,
+        hora_inicio,
+        hora_fin,
+        estado: 'pendiente_pago',
+        monto: cancha.precio_por_hora,
+      },
+      include: { cancha: true },
+    });
+
+    this.eventsGateway.emitReservaCreada(reserva);
+    return reserva;
+  }
+
+  async listarTodas(filtros?: { estado?: string; fecha?: string }) {
+    const where: any = {};
+    if (filtros?.estado) where.estado = filtros.estado;
+    if (filtros?.fecha) where.fecha = new Date(filtros.fecha + 'T00:00:00.000Z');
+
+    return this.prisma.reserva.findMany({
+      where,
+      include: { cancha: true },
+      orderBy: [{ fecha: 'desc' }, { hora_inicio: 'asc' }],
+    });
+  }
+
+  async misReservas(telefono: string) {
+    const cleanTelefono = telefono.replace(/\D/g, '').slice(-9);
+    return this.prisma.reserva.findMany({
+      where: {
+        telefono: { contains: cleanTelefono },
+      },
+      include: { cancha: true },
+      orderBy: { created_at: 'desc' },
+      take: 5,
+    });
+  }
+
+  async findOne(id: number) {
+    const reserva = await this.prisma.reserva.findUnique({
+      where: { id },
+      include: { cancha: true },
+    });
+    if (!reserva) throw new NotFoundException('Reserva no encontrada');
+    return reserva;
+  }
+
+  async subirComprobante(id: number, comprobanteUrl: string) {
+    const reserva = await this.findOne(id);
+
+    if (reserva.estado !== 'pendiente_pago') {
+      throw new BadRequestException('Esta reserva ya tiene un comprobante o fue procesada');
+    }
+
+    const updated = await this.prisma.reserva.update({
+      where: { id },
+      data: { comprobante_url: comprobanteUrl, estado: 'validando' },
+      include: { cancha: true },
+    });
+
+    this.eventsGateway.emitReservaActualizada(updated);
+    return updated;
+  }
+
+  async aprobar(id: number) {
+    const reserva = await this.findOne(id);
+
+    if (!['validando', 'pendiente_pago'].includes(reserva.estado)) {
+      throw new BadRequestException('Esta reserva no puede ser aprobada');
+    }
+
+    const conflicto = await this.prisma.reserva.findFirst({
+      where: {
+        cancha_id: reserva.cancha_id,
+        fecha: reserva.fecha,
+        estado: 'confirmada',
+        id: { not: id },
+        AND: [
+          { hora_inicio: { lt: reserva.hora_fin } },
+          { hora_fin: { gt: reserva.hora_inicio } },
+        ],
+      },
+    });
+
+    if (conflicto) {
+      throw new ConflictException('Hay un conflicto de horario con otra reserva confirmada');
+    }
+
+    const updated = await this.prisma.reserva.update({
+      where: { id },
+      data: { estado: 'confirmada' },
+      include: { cancha: true },
+    });
+
+    this.eventsGateway.emitReservaConfirmada(updated);
+    return updated;
+  }
+
+  async rechazar(id: number, motivo?: string) {
+    const reserva = await this.findOne(id);
+
+    if (!['validando', 'pendiente_pago'].includes(reserva.estado)) {
+      throw new BadRequestException('Esta reserva no puede ser rechazada');
+    }
+
+    const updated = await this.prisma.reserva.update({
+      where: { id },
+      data: {
+        estado: 'rechazada',
+        notas: motivo || 'Rechazada por el administrador',
+      },
+      include: { cancha: true },
+    });
+
+    this.eventsGateway.emitReservaRechazada(updated);
+    return updated;
+  }
+}

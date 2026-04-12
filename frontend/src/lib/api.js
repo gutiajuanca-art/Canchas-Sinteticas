@@ -1,0 +1,76 @@
+import axios from 'axios'
+
+const API_URL = import.meta.env.VITE_API_URL || '/api'
+
+const api = axios.create({
+  baseURL: API_URL,
+  timeout: 15000,
+})
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('admin_token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('admin_token')
+      window.location.href = '/admin/login'
+    }
+    return Promise.reject(err)
+  },
+)
+
+// ─── Canchas (público) ─────────────────────────────────────────────────────
+export const getCanchas = () => api.get('/canchas')
+export const getDisponibilidad = (canchaId, fecha) =>
+  api.get(`/canchas/${canchaId}/disponibilidad?fecha=${fecha}`)
+
+// ─── Canchas (admin) ───────────────────────────────────────────────────────
+export const getAllCanchasAdmin = () => api.get('/canchas/admin')
+export const crearCancha = (data) => api.post('/canchas', data)
+export const actualizarCancha = (id, data) => api.put(`/canchas/${id}`, data)
+export const toggleCancha = (id) => api.patch(`/canchas/${id}/toggle`)
+export const bloquearSlot = (canchaId, data) =>
+  api.post(`/canchas/${canchaId}/bloquear`, data)
+export const uploadCanchaFoto = (canchaId, formData) =>
+  api.post(`/canchas/${canchaId}/foto`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+
+// ─── Reservas (público) ────────────────────────────────────────────────────
+export const crearReserva = (data) => api.post('/reservas', data)
+export const getReserva = (id) => api.get(`/reservas/${id}`)
+export const getMisReservas = (telefono) =>
+  api.get(`/reservas/mis?telefono=${encodeURIComponent(telefono)}`)
+export const subirComprobante = (id, formData) =>
+  api.post(`/reservas/${id}/comprobante`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+
+// ─── Reservas (admin) ──────────────────────────────────────────────────────
+export const getTodasReservas = (params = {}) =>
+  api.get('/reservas', { params })
+export const aprobarReserva = (id) => api.patch(`/reservas/${id}/aprobar`)
+export const rechazarReserva = (id, motivo) =>
+  api.patch(`/reservas/${id}/rechazar`, { motivo })
+
+// ─── Auth ──────────────────────────────────────────────────────────────────
+export const loginAdmin = (password) => api.post('/auth/login', { password })
+
+// ─── Configuración (público) ───────────────────────────────────────────────
+export const getPublicConfig = () => api.get('/config/public')
+
+// ─── Configuración (admin) ────────────────────────────────────────────────
+export const getAdminConfig = () => api.get('/config')
+export const updateConfig = (clave, valor) => api.put(`/config/${clave}`, { valor })
+export const changeAdminPassword = (data) => api.post('/config/password', data)
+export const uploadLogo = (formData) =>
+  api.post('/config/logo', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+
+export default api

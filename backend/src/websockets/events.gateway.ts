@@ -1,0 +1,67 @@
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+} from '@nestjs/websockets';
+import { Server, Socket } from 'socket.io';
+
+@WebSocketGateway({
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+  transports: ['websocket', 'polling'],
+})
+export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer()
+  server: Server;
+
+  private connectedClients = 0;
+
+  handleConnection(client: Socket) {
+    this.connectedClients++;
+    console.log(`Cliente conectado: ${client.id} | Total: ${this.connectedClients}`);
+  }
+
+  handleDisconnect(client: Socket) {
+    this.connectedClients--;
+    console.log(`Cliente desconectado: ${client.id} | Total: ${this.connectedClients}`);
+  }
+
+  @SubscribeMessage('join_cancha')
+  handleJoinCancha(client: Socket, payload: { cancha_id: number; fecha: string }) {
+    const room = `cancha_${payload.cancha_id}_${payload.fecha}`;
+    client.join(room);
+    client.emit('joined', { room });
+  }
+
+  emitReservaCreada(reserva: any) {
+    const room = `cancha_${reserva.cancha_id}_${reserva.fecha.toISOString().split('T')[0]}`;
+    this.server.to(room).emit('reserva_creada', reserva);
+    this.server.emit('admin_reserva_creada', reserva);
+  }
+
+  emitReservaConfirmada(reserva: any) {
+    const room = `cancha_${reserva.cancha_id}_${reserva.fecha.toISOString().split('T')[0]}`;
+    // Emitir a sala de cancha (horario se bloquea para todos)
+    this.server.to(room).emit('reserva_confirmada', reserva);
+    // Emitir a todos los admins
+    this.server.emit('admin_reserva_confirmada', reserva);
+    // Emitir al cliente específico por ID de reserva
+    this.server.emit(`reserva_${reserva.id}_actualizada`, reserva);
+  }
+
+  emitReservaRechazada(reserva: any) {
+    const room = `cancha_${reserva.cancha_id}_${reserva.fecha.toISOString().split('T')[0]}`;
+    this.server.to(room).emit('reserva_rechazada', reserva);
+    this.server.emit('admin_reserva_rechazada', reserva);
+    this.server.emit(`reserva_${reserva.id}_actualizada`, reserva);
+  }
+
+  emitReservaActualizada(reserva: any) {
+    this.server.emit('admin_reserva_actualizada', reserva);
+    this.server.emit(`reserva_${reserva.id}_actualizada`, reserva);
+  }
+}

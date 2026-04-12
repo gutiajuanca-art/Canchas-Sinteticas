@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   VARIABLES DE TEMA — definen la paleta de cada tema
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root,
+[data-theme="verde"] {
+  --brand-50:    #f0fdf4;
+  --brand-100:   #dcfce7;
+  --brand-200:   #bbf7d0;
+  --brand-400:   #4ade80;
+  --brand-500:   #22c55e;
+  --brand-600:   #16a34a;
+  --brand-700:   #15803d;
+  --brand-800:   #166534;
+  --brand-gfrom: #22c55e;
+  --brand-gto:   #15803d;
+  --brand-text-on-dark: rgba(255,255,255,0.85);
+}
+
+[data-theme="azul"] {
+  --brand-50:    #eff6ff;
+  --brand-100:   #dbeafe;
+  --brand-200:   #bfdbfe;
+  --brand-400:   #60a5fa;
+  --brand-500:   #3b82f6;
+  --brand-600:   #2563eb;
+  --brand-700:   #1d4ed8;
+  --brand-800:   #1e40af;
+  --brand-gfrom: #60a5fa;
+  --brand-gto:   #1d4ed8;
+  --brand-text-on-dark: rgba(255,255,255,0.85);
+}
+
+[data-theme="naranja"] {
+  --brand-50:    #fff7ed;
+  --brand-100:   #ffedd5;
+  --brand-200:   #fed7aa;
+  --brand-400:   #fb923c;
+  --brand-500:   #f97316;
+  --brand-600:   #ea580c;
+  --brand-700:   #c2410c;
+  --brand-800:   #9a3412;
+  --brand-gfrom: #fb923c;
+  --brand-gto:   #c2410c;
+  --brand-text-on-dark: rgba(255,255,255,0.85);
+}
+
+[data-theme="negro"] {
+  --brand-50:    #f9fafb;
+  --brand-100:   #f3f4f6;
+  --brand-200:   #e5e7eb;
+  --brand-400:   #9ca3af;
+  --brand-500:   #6b7280;
+  --brand-600:   #4b5563;
+  --brand-700:   #374151;
+  --brand-800:   #1f2937;
+  --brand-gfrom: #4b5563;
+  --brand-gto:   #111827;
+  --brand-text-on-dark: rgba(255,255,255,0.80);
+}
+
+[data-theme="dorado"] {
+  --brand-50:    #fffbeb;
+  --brand-100:   #fef3c7;
+  --brand-200:   #fde68a;
+  --brand-400:   #fbbf24;
+  --brand-500:   #f59e0b;
+  --brand-600:   #d97706;
+  --brand-700:   #b45309;
+  --brand-800:   #92400e;
+  --brand-gfrom: #d97706;
+  --brand-gto:   #92400e;
+  --brand-text-on-dark: rgba(255,255,255,0.90);
+}
+
+[data-theme="indigo"] {
+  --brand-50:    #eef2ff;
+  --brand-100:   #e0e7ff;
+  --brand-200:   #c7d2fe;
+  --brand-400:   #818cf8;
+  --brand-500:   #6366f1;
+  --brand-600:   #4f46e5;
+  --brand-700:   #4338ca;
+  --brand-800:   #3730a3;
+  --brand-gfrom: #818cf8;
+  --brand-gto:   #3730a3;
+  --brand-text-on-dark: rgba(255,255,255,0.85);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CAPA DE COMPONENTES — usan variables en lugar de colores fijos
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 font-sans;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply text-white font-semibold py-3 px-6 rounded-xl transition-colors duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed w-full;
+    background-color: var(--brand-600);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--brand-700);
+  }
+  .btn-secondary {
+    @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-3 px-6
+           rounded-xl transition-colors duration-200 w-full;
+  }
+  .btn-danger {
+    @apply bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4
+           rounded-lg transition-colors duration-200 disabled:opacity-50;
+  }
+  .btn-success {
+    @apply text-white font-semibold py-2 px-4 rounded-lg transition-colors
+           duration-200 disabled:opacity-50;
+    background-color: var(--brand-500);
+  }
+  .btn-success:hover:not(:disabled) {
+    background-color: var(--brand-600);
+  }
+  .card {
+    @apply bg-white rounded-2xl shadow-sm border border-gray-100 p-6;
+  }
+  .input {
+    @apply w-full border border-gray-300 rounded-xl px-4 py-3 text-base;
+    outline: none;
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
+  .input:focus {
+    border-color: transparent;
+    box-shadow: 0 0 0 2px var(--brand-500);
+  }
+  .label {
+    @apply block text-sm font-medium text-gray-700 mb-1;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   OVERRIDES DE TAILWIND PARA TEMAS NO-VERDE
+   Redirige las clases green-* al color del tema activo
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Backgrounds ── */
+[data-theme]:not([data-theme="verde"]) .bg-green-50  { background-color: var(--brand-50)  }
+[data-theme]:not([data-theme="verde"]) .bg-green-100 { background-color: var(--brand-100) }
+[data-theme]:not([data-theme="verde"]) .bg-green-200 { background-color: var(--brand-200) }
+[data-theme]:not([data-theme="verde"]) .bg-green-400 { background-color: var(--brand-400) }
+[data-theme]:not([data-theme="verde"]) .bg-green-500 { background-color: var(--brand-500) }
+[data-theme]:not([data-theme="verde"]) .bg-green-600 { background-color: var(--brand-600) }
+[data-theme]:not([data-theme="verde"]) .bg-green-700 { background-color: var(--brand-700) }
+[data-theme]:not([data-theme="verde"]) .bg-green-800 { background-color: var(--brand-800) }
+
+/* ── Hover backgrounds ── */
+[data-theme]:not([data-theme="verde"]) .hover\:bg-green-50:hover  { background-color: var(--brand-50)  }
+[data-theme]:not([data-theme="verde"]) .hover\:bg-green-200:hover { background-color: var(--brand-200) }
+[data-theme]:not([data-theme="verde"]) .hover\:bg-green-700:hover { background-color: var(--brand-700) }
+
+/* ── Texto ── */
+[data-theme]:not([data-theme="verde"]) .text-green-100 { color: var(--brand-text-on-dark) }
+[data-theme]:not([data-theme="verde"]) .text-green-200 { color: var(--brand-text-on-dark) }
+[data-theme]:not([data-theme="verde"]) .text-green-600 { color: var(--brand-600) }
+[data-theme]:not([data-theme="verde"]) .text-green-700 { color: var(--brand-700) }
+[data-theme]:not([data-theme="verde"]) .text-green-800 { color: var(--brand-800) }
+
+/* ── Hover texto ── */
+[data-theme]:not([data-theme="verde"]) .hover\:text-green-700:hover { color: var(--brand-700) }
+
+/* ── Bordes ── */
+[data-theme]:not([data-theme="verde"]) .border-green-100 { border-color: var(--brand-100) }
+[data-theme]:not([data-theme="verde"]) .border-green-200 { border-color: var(--brand-200) }
+[data-theme]:not([data-theme="verde"]) .border-green-400 { border-color: var(--brand-400) }
+[data-theme]:not([data-theme="verde"]) .border-green-600 { border-color: var(--brand-600) }
+
+/* ── Hover bordes ── */
+[data-theme]:not([data-theme="verde"]) .hover\:border-green-400:hover { border-color: var(--brand-400) }
+
+/* ── Gradientes (Tailwind usa CSS vars internos) ── */
+[data-theme]:not([data-theme="verde"]) .from-green-500 {
+  --tw-gradient-from: var(--brand-gfrom) var(--tw-gradient-from-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, transparent);
+}
+[data-theme]:not([data-theme="verde"]) .to-green-700 {
+  --tw-gradient-to: var(--brand-gto) var(--tw-gradient-to-position);
+}
+
+/* ── Ring (focus) ── */
+[data-theme]:not([data-theme="verde"]) .ring-green-500,
+[data-theme]:not([data-theme="verde"]) .focus\:ring-green-500:focus {
+  --tw-ring-color: var(--brand-500);
+}

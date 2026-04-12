@@ -1,0 +1,60 @@
+import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import Home from './pages/Home'
+import Horarios from './pages/Horarios'
+import Reserva from './pages/Reserva'
+import Comprobante from './pages/Comprobante'
+import Estado from './pages/Estado'
+import AdminLogin from './pages/AdminLogin'
+import AdminPanel from './pages/AdminPanel'
+import { getPublicConfig } from './lib/api'
+import { applyTheme } from './themes'
+
+function PrivateRoute({ children }) {
+  const token = localStorage.getItem('admin_token')
+  return token ? children : <Navigate to="/admin/login" replace />
+}
+
+export default function App() {
+  useEffect(() => {
+    // Aplicar tema cacheado inmediatamente para evitar flash
+    const cached = localStorage.getItem('tema_activo') || 'verde'
+    applyTheme(cached)
+
+    // Luego sincronizar con el servidor
+    getPublicConfig()
+      .then(res => {
+        const map = {}
+        res.data.forEach(e => { map[e.clave] = e.valor })
+        const tema = map.tema_activo || 'verde'
+        applyTheme(tema)
+      })
+      .catch(() => {})
+  }, [])
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Cliente */}
+        <Route path="/" element={<Home />} />
+        <Route path="/horarios/:canchaId" element={<Horarios />} />
+        <Route path="/reserva/:canchaId" element={<Reserva />} />
+        <Route path="/comprobante/:reservaId" element={<Comprobante />} />
+        <Route path="/estado/:reservaId" element={<Estado />} />
+
+        {/* Admin */}
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route
+          path="/admin"
+          element={
+            <PrivateRoute>
+              <AdminPanel />
+            </PrivateRoute>
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
