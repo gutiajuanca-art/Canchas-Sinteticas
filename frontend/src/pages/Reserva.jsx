@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { getDisponibilidad, crearReserva, getPublicConfig } from '../lib/api'
+import { getDisponibilidad, crearReserva, getPublicConfig, marcarEfectivo } from '../lib/api'
 import yapeImg from '../yape/yape.png'
 
 export default function Reserva() {
@@ -20,6 +20,8 @@ export default function Reserva() {
   const [error, setError] = useState('')
   const [step, setStep] = useState('form')
   const [reservaCreada, setReservaCreada] = useState(null)
+  const [metodoPago, setMetodoPago] = useState('yape')
+  const [loadingEfectivo, setLoadingEfectivo] = useState(false)
 
   useEffect(() => {
     if (!fecha || !hora) { navigate('/'); return }
@@ -82,6 +84,18 @@ export default function Reserva() {
   const yapeNumero = config.yape_numero || cancha?.yape_numero || '—'
   const yapeNombre = config.yape_nombre || 'Canchas Sintéticas'
 
+  const handleEfectivo = async () => {
+    setLoadingEfectivo(true)
+    try {
+      await marcarEfectivo(reservaCreada.id)
+    } catch {
+      // Si ya fue procesada o falla la red, igual navegamos
+    } finally {
+      setLoadingEfectivo(false)
+      navigate(`/estado/${reservaCreada.id}`)
+    }
+  }
+
   if (loadingCancha) return (
     <Layout title="Confirmar Reserva">
       <div className="text-center py-16">
@@ -110,41 +124,113 @@ export default function Reserva() {
           </div>
         </div>
 
-        {/* Instrucciones Yape */}
-        <div className="card mb-4">
-          <div className="flex items-center gap-3 mb-4">
-            <img src={yapeImg} alt="Yape" className="w-11 h-11 object-contain" />
-            <h3 className="font-bold text-lg">Pagar por Yape</h3>
-          </div>
-
-          <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4 text-center mb-4">
-            <p className="text-xs text-gray-500 mb-1">Número Yape</p>
-            <p className="text-3xl font-bold text-purple-700 tracking-widest">{yapeNumero}</p>
-            <p className="text-sm text-gray-600 mt-1">A nombre de: <strong>{yapeNombre}</strong></p>
-          </div>
-
-          <div className="space-y-2 text-sm text-gray-600">
-            <div className="flex items-start gap-2">
-              <span className="text-purple-500 font-bold mt-0.5">1.</span>
-              <p>Abre tu app Yape y envía <strong>S/ {Number(reservaCreada.monto).toFixed(2)}</strong> al número de arriba</p>
-            </div>
-            <div className="flex items-start gap-2">
-              <span className="text-purple-500 font-bold mt-0.5">2.</span>
-              <p>Toma captura de pantalla del comprobante de pago</p>
-            </div>
-            <div className="flex items-start gap-2">
-              <span className="text-purple-500 font-bold mt-0.5">3.</span>
-              <p>Sube el comprobante en el siguiente paso para confirmar tu reserva</p>
-            </div>
-          </div>
+        {/* Selector de método de pago */}
+        <div className="flex gap-2 mb-4">
+          <button
+            onClick={() => setMetodoPago('yape')}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm border-2 transition-all ${
+              metodoPago === 'yape'
+                ? 'border-purple-500 bg-purple-50 text-purple-700 shadow-sm'
+                : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
+            }`}
+          >
+            <img src={yapeImg} alt="Yape" className="w-5 h-5 object-contain" />
+            Pagar con Yape
+          </button>
+          <button
+            onClick={() => setMetodoPago('efectivo')}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm border-2 transition-all ${
+              metodoPago === 'efectivo'
+                ? 'border-green-500 bg-green-50 text-green-700 shadow-sm'
+                : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
+            }`}
+          >
+            💵 En Efectivo
+          </button>
         </div>
 
-        <button
-          onClick={() => navigate(`/comprobante/${reservaCreada.id}`)}
-          className="btn-primary"
-        >
-          Subir Comprobante de Pago →
-        </button>
+        {/* ── Yape ── */}
+        {metodoPago === 'yape' && (
+          <>
+            <div className="card mb-4">
+              <div className="flex items-center gap-3 mb-4">
+                <img src={yapeImg} alt="Yape" className="w-11 h-11 object-contain" />
+                <h3 className="font-bold text-lg">Pagar por Yape</h3>
+              </div>
+
+              <div className="bg-purple-50 border-2 border-purple-200 rounded-xl p-4 text-center mb-4">
+                <p className="text-xs text-gray-500 mb-1">Número Yape</p>
+                <p className="text-3xl font-bold text-purple-700 tracking-widest">{yapeNumero}</p>
+                <p className="text-sm text-gray-600 mt-1">A nombre de: <strong>{yapeNombre}</strong></p>
+              </div>
+
+              <div className="space-y-2 text-sm text-gray-600">
+                <div className="flex items-start gap-2">
+                  <span className="text-purple-500 font-bold mt-0.5">1.</span>
+                  <p>Abre tu app Yape y envía <strong>S/ {Number(reservaCreada.monto).toFixed(2)}</strong> al número de arriba</p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-purple-500 font-bold mt-0.5">2.</span>
+                  <p>Toma captura de pantalla del comprobante de pago</p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-purple-500 font-bold mt-0.5">3.</span>
+                  <p>Sube el comprobante en el siguiente paso para confirmar tu reserva</p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => navigate(`/comprobante/${reservaCreada.id}`)}
+              className="btn-primary"
+            >
+              Subir Comprobante de Pago →
+            </button>
+          </>
+        )}
+
+        {/* ── Efectivo ── */}
+        {metodoPago === 'efectivo' && (
+          <>
+            <div className="card mb-4 border-amber-200 bg-amber-50">
+              <div className="flex items-start gap-3 mb-3">
+                <span className="text-2xl mt-0.5">⚠️</span>
+                <div>
+                  <h3 className="font-bold text-amber-800 text-base leading-tight">
+                    Solo para clientes presentes en el local
+                  </h3>
+                  <p className="text-sm text-amber-700 mt-1">
+                    Esta opción es únicamente para clientes que se encuentran físicamente en el local.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="card mb-4">
+              <div className="flex items-center gap-3 mb-3">
+                <span className="text-3xl">💵</span>
+                <h3 className="font-bold text-lg text-gray-900">Pago en Efectivo</h3>
+              </div>
+              <p className="text-sm text-gray-600 leading-relaxed">
+                Acércate a la recepción y realiza tu pago de{' '}
+                <strong className="text-gray-900">S/ {Number(reservaCreada.monto).toFixed(2)}</strong>{' '}
+                en efectivo. El encargado confirmará tu reserva en el momento.
+              </p>
+              <div className="mt-3 flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg p-2.5">
+                <span>📋</span>
+                <span>Menciona tu ID de reserva: <strong className="text-gray-700">#{reservaCreada.id}</strong></span>
+              </div>
+            </div>
+
+            <button
+              onClick={handleEfectivo}
+              disabled={loadingEfectivo}
+              className="btn-primary"
+            >
+              {loadingEfectivo ? 'Registrando...' : 'Confirmar y Ver Estado de Reserva →'}
+            </button>
+          </>
+        )}
       </Layout>
     )
   }

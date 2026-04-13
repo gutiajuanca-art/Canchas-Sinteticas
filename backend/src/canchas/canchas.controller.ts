@@ -122,6 +122,14 @@ export class CanchasController {
     return this.canchasService.findAllAdmin();
   }
 
+  // ─── Admin: matriz de disponibilidad ────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Get('matriz')
+  getMatrizDisponibilidad(@Query('fecha') fecha: string) {
+    if (!fecha) throw new BadRequestException('Parámetro fecha requerido');
+    return this.canchasService.getMatrizDisponibilidad(fecha);
+  }
+
   // ─── Público: solo activas ───────────────────────────────────────────────
   @Get()
   findAll() {

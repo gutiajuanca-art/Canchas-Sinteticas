@@ -64,7 +64,12 @@ export class ReservasService {
   async listarTodas(filtros?: { estado?: string; fecha?: string }) {
     const where: any = {};
     if (filtros?.estado) where.estado = filtros.estado;
-    if (filtros?.fecha) where.fecha = new Date(filtros.fecha + 'T00:00:00.000Z');
+    if (filtros?.fecha) {
+      const [year, month, day] = filtros.fecha.split('-').map(Number);
+      const inicio = new Date(Date.UTC(year, month - 1, day));
+      const fin    = new Date(Date.UTC(year, month - 1, day + 1));
+      where.fecha = { gte: inicio, lt: fin };
+    }
 
     return this.prisma.reserva.findMany({
       where,
@@ -92,6 +97,24 @@ export class ReservasService {
     });
     if (!reserva) throw new NotFoundException('Reserva no encontrada');
     return reserva;
+  }
+
+  async marcarEfectivo(id: number) {
+    const reserva = await this.findOne(id);
+    if (reserva.estado !== 'pendiente_pago') {
+      // Ya fue procesada (doble click, etc.) — devolvemos sin error
+      return reserva;
+    }
+    const updated = await this.prisma.reserva.update({
+      where: { id },
+      data: {
+        estado: 'validando',
+        notas: 'Pago en efectivo - pendiente confirmación presencial',
+      },
+      include: { cancha: true },
+    });
+    this.eventsGateway.emitReservaActualizada(updated);
+    return updated;
   }
 
   async subirComprobante(id: number, comprobanteUrl: string) {

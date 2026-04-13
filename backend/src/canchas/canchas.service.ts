@@ -93,6 +93,51 @@ export class CanchasService {
     return { cancha, fecha, slots };
   }
 
+  async getMatrizDisponibilidad(fecha: string) {
+    const canchas = await this.prisma.cancha.findMany({
+      where: { activa: true },
+      orderBy: { id: 'asc' },
+    });
+    const fechaDate = new Date(fecha + 'T00:00:00.000Z');
+    const todosLosSlots = Array.from({ length: 17 }, (_, i) => i + 6);
+
+    const reservas = await this.prisma.reserva.findMany({
+      where: {
+        cancha_id: { in: canchas.map((c) => c.id) },
+        fecha: fechaDate,
+        estado: { in: ['confirmada', 'validando', 'pendiente_pago'] },
+      },
+      select: { cancha_id: true, hora_inicio: true, hora_fin: true, estado: true },
+    });
+
+    // mapa: canchaId → hora → estado
+    const reservaMap = new Map<number, Map<number, string>>();
+    for (const r of reservas) {
+      if (!reservaMap.has(r.cancha_id)) reservaMap.set(r.cancha_id, new Map());
+      for (let h = r.hora_inicio; h < r.hora_fin; h++) {
+        reservaMap.get(r.cancha_id)!.set(h, r.estado);
+      }
+    }
+
+    let totalLibres = 0;
+    let totalOcupadas = 0;
+
+    const canchasConSlots = canchas.map((cancha) => {
+      const horaMap = reservaMap.get(cancha.id) || new Map();
+      const slots = todosLosSlots.map((hora) => {
+        const estado = horaMap.get(hora) || null;
+        return { hora_inicio: hora, hora_fin: hora + 1, disponible: estado === null, estado };
+      });
+      const libres   = slots.filter((s) => s.disponible).length;
+      const ocupadas = slots.length - libres;
+      totalLibres   += libres;
+      totalOcupadas += ocupadas;
+      return { id: cancha.id, nombre: cancha.nombre, slots, libres, ocupadas };
+    });
+
+    return { fecha, canchas: canchasConSlots, total_libres: totalLibres, total_ocupadas: totalOcupadas };
+  }
+
   async subirFoto(id: number, fotoUrl: string) {
     await this.findOne(id);
     return this.prisma.cancha.update({

@@ -87,20 +87,28 @@ function ModalInfoCancha({ cancha, onClose }) {
   )
 }
 
-// ─── Slot card ─────────────────────────────────────────────────────────────
-function SlotCard({ slot, onSelect }) {
-  const hora = slot.hora_inicio
-  const ampm = hora >= 12 ? 'PM' : 'AM'
-  const hora12 = hora > 12 ? hora - 12 : hora === 0 ? 12 : hora
+// ─── Slot Tile (grid item) ──────────────────────────────────────────────────
+function formatHora(h) {
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  const h12 = h > 12 ? h - 12 : h === 0 ? 12 : h
+  return `${h12}:00`
+}
+
+function SlotTile({ slot, onSelect, index }) {
+  const desde = formatHora(slot.hora_inicio)
+  const hasta = formatHora(slot.hora_fin)
+  const ampm  = slot.hora_fin >= 12 ? (slot.hora_fin > 12 ? 'PM' : 'PM') : 'AM'
 
   if (!slot.disponible) {
     return (
-      <div className="flex items-center justify-between p-4 rounded-xl bg-red-50 border-2 border-red-200 opacity-70">
-        <div>
-          <p className="font-bold text-red-700">{hora12}:00 {ampm}</p>
-          <p className="text-xs text-red-500">Ocupado</p>
-        </div>
-        <span className="text-2xl">🔴</span>
+      <div
+        className="slot-tile slot-ocupado rounded-2xl p-3 flex flex-col items-center justify-center text-center select-none"
+        style={{ animationDelay: `${index * 30}ms` }}
+      >
+        <span className="text-lg mb-0.5">🔴</span>
+        <p className="text-xs font-bold text-red-600 leading-tight">{desde}</p>
+        <p className="text-xs text-red-400 leading-tight">{hasta} {ampm}</p>
+        <p className="text-[10px] text-red-400 mt-1 font-medium uppercase tracking-wide">Ocupado</p>
       </div>
     )
   }
@@ -108,13 +116,13 @@ function SlotCard({ slot, onSelect }) {
   return (
     <button
       onClick={() => onSelect(slot)}
-      className="flex items-center justify-between p-4 rounded-xl bg-green-50 border-2 border-green-200 hover:border-green-500 hover:bg-green-100 transition-all active:scale-95 w-full text-left"
+      className="slot-tile slot-libre rounded-2xl p-3 flex flex-col items-center justify-center text-center transition-all active:scale-95 hover:scale-105"
+      style={{ animationDelay: `${index * 30}ms` }}
     >
-      <div>
-        <p className="font-bold text-green-800">{hora12}:00 {ampm}</p>
-        <p className="text-xs text-green-600">Disponible · toca para reservar</p>
-      </div>
-      <span className="text-2xl">🟢</span>
+      <span className="text-lg mb-0.5">🟢</span>
+      <p className="text-xs font-bold text-green-800 leading-tight">{desde}</p>
+      <p className="text-xs text-green-700 leading-tight">{hasta} {ampm}</p>
+      <p className="text-[10px] text-green-600 mt-1 font-semibold uppercase tracking-wide">Reservar</p>
     </button>
   )
 }
@@ -182,6 +190,7 @@ export default function Horarios() {
   )
 
   const disponibles = data?.slots?.filter(s => s.disponible).length || 0
+  const ocupados    = (data?.slots?.length || 0) - disponibles
 
   return (
     <Layout title="Horarios Disponibles">
@@ -215,20 +224,26 @@ export default function Horarios() {
         </div>
       </div>
 
-      {/* Leyenda */}
-      <div className="flex gap-4 mb-4 text-sm">
-        <span className="flex items-center gap-1"><span>🟢</span> {disponibles} disponibles</span>
-        <span className="flex items-center gap-1"><span>🔴</span> Ocupados</span>
+      {/* Leyenda + estado en vivo */}
+      <div className="flex items-center gap-4 mb-4 text-sm">
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-3 bg-green-500 rounded-full inline-block"></span>
+          <span className="text-gray-700 font-medium">{disponibles} libres</span>
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-3 bg-red-400 rounded-full inline-block"></span>
+          <span className="text-gray-500">{ocupados} ocupados</span>
+        </span>
         <span className="ml-auto text-xs text-gray-400 flex items-center gap-1">
           <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse inline-block"></span>
           En vivo
         </span>
       </div>
 
-      {/* Slots */}
-      <div className="space-y-3">
-        {data?.slots?.map((slot) => (
-          <SlotCard key={slot.hora_inicio} slot={slot} onSelect={handleSelectSlot} />
+      {/* Grid de slots */}
+      <div className="slots-grid">
+        {data?.slots?.map((slot, i) => (
+          <SlotTile key={slot.hora_inicio} slot={slot} onSelect={handleSelectSlot} index={i} />
         ))}
       </div>
 
@@ -242,6 +257,40 @@ export default function Horarios() {
           </button>
         </div>
       )}
+
+      <style>{`
+        .slots-grid {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 10px;
+        }
+        @media (max-width: 360px) {
+          .slots-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .slot-tile {
+          animation: fadeSlot 0.35s ease both;
+        }
+        @keyframes fadeSlot {
+          from { opacity: 0; transform: translateY(10px) scale(0.95); }
+          to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .slot-libre {
+          background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+          border: 2px solid #86efac;
+          box-shadow: 0 2px 6px rgba(34,197,94,0.12);
+        }
+        .slot-libre:hover {
+          background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+          border-color: #4ade80;
+          box-shadow: 0 4px 12px rgba(34,197,94,0.22);
+        }
+        .slot-ocupado {
+          background: #fef2f2;
+          border: 2px solid #fecaca;
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+      `}</style>
     </Layout>
   )
 }

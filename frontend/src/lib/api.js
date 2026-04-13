@@ -31,6 +31,8 @@ export const getDisponibilidad = (canchaId, fecha) =>
 
 // ─── Canchas (admin) ───────────────────────────────────────────────────────
 export const getAllCanchasAdmin = () => api.get('/canchas/admin')
+export const getMatrizDisponibilidad = (fecha) =>
+  api.get(`/canchas/matriz?fecha=${fecha}`)
 export const crearCancha = (data) => api.post('/canchas', data)
 export const actualizarCancha = (id, data) => api.put(`/canchas/${id}`, data)
 export const toggleCancha = (id) => api.patch(`/canchas/${id}/toggle`)
@@ -46,6 +48,7 @@ export const crearReserva = (data) => api.post('/reservas', data)
 export const getReserva = (id) => api.get(`/reservas/${id}`)
 export const getMisReservas = (telefono) =>
   api.get(`/reservas/mis?telefono=${encodeURIComponent(telefono)}`)
+export const marcarEfectivo = (id) => api.patch(`/reservas/${id}/efectivo`)
 export const subirComprobante = (id, formData) =>
   api.post(`/reservas/${id}/comprobante`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

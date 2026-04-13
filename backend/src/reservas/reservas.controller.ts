@@ -72,6 +72,12 @@ export class ReservasController {
     return this.reservasService.findOne(id);
   }
 
+  // ─── Público: marcar pago en efectivo ───────────────────────────────────
+  @Patch(':id/efectivo')
+  marcarEfectivo(@Param('id', ParseIntPipe) id: number) {
+    return this.reservasService.marcarEfectivo(id);
+  }
+
   // ─── Público: subir comprobante ──────────────────────────────────────────
   @Post(':id/comprobante')
   @UseInterceptors(FileInterceptor('comprobante', multerConfig))

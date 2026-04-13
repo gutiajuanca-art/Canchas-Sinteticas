@@ -4,7 +4,7 @@ import {
   getTodasReservas, aprobarReserva, rechazarReserva,
   getAllCanchasAdmin, crearCancha, actualizarCancha, toggleCancha,
   getAdminConfig, updateConfig, changeAdminPassword, uploadLogo,
-  uploadCanchaFoto,
+  uploadCanchaFoto, bloquearSlot, getMatrizDisponibilidad,
 } from '../lib/api'
 import { useSocket } from '../hooks/useSocket'
 import { THEMES, applyTheme } from '../themes'
@@ -58,9 +58,10 @@ function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
 
   const estado = ESTADO_CONFIG[reserva.estado]
   const isLoading = loadingId === reserva.id
-  const fecha = new Date(reserva.fecha + (reserva.fecha.includes('T') ? '' : 'T12:00:00'))
+  const fecha = new Date(reserva.fecha.split('T')[0] + 'T12:00:00')
     .toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })
   const canAccion = ['validando', 'pendiente_pago'].includes(reserva.estado)
+  const esEfectivo = reserva.notas?.includes('Pago en efectivo')
 
   return (
     <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
@@ -76,6 +77,11 @@ function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${estado?.color}`}>
               {estado?.label}
             </span>
+            {esEfectivo && (
+              <span className="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 bg-amber-100 text-amber-800">
+                💵 Efectivo
+              </span>
+            )}
           </div>
           <p className="text-xs text-gray-500 mt-0.5">
             {reserva.cancha?.nombre} · {fecha} · {formatHora(reserva.hora_inicio)}–{formatHora(reserva.hora_fin)}
@@ -146,7 +152,9 @@ function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
           )}
 
           {/* Notas */}
-          {reserva.notas && reserva.estado === 'rechazada' && (
+          {reserva.notas &&
+           reserva.estado === 'rechazada' &&
+           !reserva.notas.includes('Pago en efectivo') && (
             <div className="px-4 py-2 text-xs text-red-600 bg-red-50 border-b">
               Motivo: {reserva.notas}
             </div>
@@ -855,13 +863,213 @@ function SeccionConfig({ showNotification }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// SECCIÓN: DISPONIBILIDAD (MATRIZ)
+// ══════════════════════════════════════════════════════════════════════════════
+
+const HORAS_MATRIZ = Array.from({ length: 17 }, (_, i) => i + 6) // 6..22
+
+function celColor(estado) {
+  if (estado === null)           return 'cel-libre'
+  if (estado === 'confirmada')   return 'cel-ocupada'
+  if (estado === 'validando')    return 'cel-validando'
+  if (estado === 'pendiente_pago') return 'cel-pendiente'
+  return 'cel-ocupada'
+}
+
+function horaLabel(h) {
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  const h12 = h > 12 ? h - 12 : h === 0 ? 12 : h
+  return `${h12}${ampm}`
+}
+
+function SeccionDisponibilidad({ showNotification }) {
+  const [fecha, setFecha] = useState(hoy)
+  const [matriz, setMatriz] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [blocking, setBlocking] = useState(null) // { canchaId, canchaName, hora }
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  const cargar = useCallback((f) => {
+    setLoading(true)
+    getMatrizDisponibilidad(f || fecha)
+      .then(res => setMatriz(res.data))
+      .catch(() => showNotification('❌ Error al cargar disponibilidad', 'error'))
+      .finally(() => setLoading(false))
+  }, [fecha])
+
+  useEffect(() => { cargar(fecha) }, [fecha])
+
+  const handleCelClick = (cancha, hora) => {
+    const slot = cancha.slots.find(s => s.hora_inicio === hora)
+    if (!slot?.disponible) return
+    setBlocking({ canchaId: cancha.id, canchaName: cancha.nombre, hora })
+    setConfirmOpen(true)
+  }
+
+  const handleBloquear = async () => {
+    if (!blocking) return
+    setConfirmOpen(false)
+    try {
+      await bloquearSlot(blocking.canchaId, { fecha, hora_inicio: blocking.hora })
+      showNotification(`🔒 Slot ${horaLabel(blocking.hora)} bloqueado`)
+      cargar(fecha)
+    } catch (err) {
+      showNotification(`❌ ${err.response?.data?.message || 'Error al bloquear'}`, 'error')
+    } finally {
+      setBlocking(null)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Confirm dialog */}
+      {confirmOpen && blocking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <p className="text-lg font-bold text-gray-900 mb-1">¿Bloquear slot?</p>
+            <p className="text-sm text-gray-600 mb-4">
+              <span className="font-medium">{blocking.canchaName}</span> ·{' '}
+              {horaLabel(blocking.hora)} – {horaLabel(blocking.hora + 1)} · {fecha}
+            </p>
+            <div className="flex gap-3">
+              <button onClick={handleBloquear} className="btn-danger flex-1 py-2">
+                🔒 Bloquear
+              </button>
+              <button onClick={() => { setConfirmOpen(false); setBlocking(null) }} className="btn-secondary flex-1 py-2">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Selector de fecha */}
+      <div className="flex items-center gap-2">
+        <label className="text-sm text-gray-600 font-medium whitespace-nowrap">📅 Fecha:</label>
+        <input
+          type="date"
+          value={fecha}
+          onChange={e => setFecha(e.target.value)}
+          className="input flex-1 py-2 text-sm"
+        />
+        <button onClick={() => setFecha(hoy)} className="text-xs text-green-600 hover:underline whitespace-nowrap">
+          Hoy
+        </button>
+      </div>
+
+      {/* Leyenda */}
+      <div className="flex flex-wrap gap-3 text-xs">
+        {[
+          { cls: 'cel-libre',     label: 'Libre'     },
+          { cls: 'cel-ocupada',   label: 'Confirmada' },
+          { cls: 'cel-validando', label: 'Validando'  },
+          { cls: 'cel-pendiente', label: 'Pendiente'  },
+        ].map(({ cls, label }) => (
+          <span key={cls} className="flex items-center gap-1.5">
+            <span className={`w-4 h-4 rounded inline-block leyenda-${cls}`}></span>
+            {label}
+          </span>
+        ))}
+        <span className="text-gray-400 text-[11px] ml-auto">Toca libre para bloquear</span>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-16">
+          <div className="text-4xl animate-bounce mb-3">📅</div>
+          <p className="text-gray-500">Cargando matriz...</p>
+        </div>
+      ) : !matriz ? null : (
+        <>
+          {/* Resumen totales */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
+              <p className="text-2xl font-bold text-green-700">{matriz.total_libres}</p>
+              <p className="text-xs text-green-600">Libres</p>
+            </div>
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-center">
+              <p className="text-2xl font-bold text-red-600">{matriz.total_ocupadas}</p>
+              <p className="text-xs text-red-500">Ocupadas</p>
+            </div>
+          </div>
+
+          {/* Matriz scrollable */}
+          <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="border-collapse w-full text-xs">
+                <thead>
+                  <tr className="bg-gray-50 border-b">
+                    <th className="px-3 py-2 text-left text-gray-500 font-semibold sticky left-0 bg-gray-50 z-10 min-w-[90px]">
+                      Cancha
+                    </th>
+                    {HORAS_MATRIZ.map(h => (
+                      <th key={h} className="px-1 py-2 text-center text-gray-500 font-medium min-w-[42px]">
+                        {horaLabel(h)}
+                      </th>
+                    ))}
+                    <th className="px-2 py-2 text-center text-gray-500 font-medium whitespace-nowrap min-w-[60px]">
+                      Libre
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {matriz.canchas.map((cancha, ri) => (
+                    <tr key={cancha.id} className={ri % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
+                      <td className={`px-3 py-1.5 font-semibold text-gray-800 sticky left-0 z-10 border-r text-[11px] ${ri % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
+                        {cancha.nombre}
+                      </td>
+                      {cancha.slots.map(slot => {
+                        const cls = celColor(slot.estado)
+                        const isLibre = slot.disponible
+                        return (
+                          <td
+                            key={slot.hora_inicio}
+                            onClick={() => isLibre && handleCelClick(cancha, slot.hora_inicio)}
+                            className={`cel ${cls} text-center align-middle`}
+                            title={isLibre ? `Bloquear ${horaLabel(slot.hora_inicio)}` : slot.estado || ''}
+                          >
+                            {isLibre ? '✓' : slot.estado === 'validando' ? '~' : '✗'}
+                          </td>
+                        )
+                      })}
+                      <td className="px-2 py-1.5 text-center">
+                        <span className="text-green-700 font-bold">{cancha.libres}</span>
+                        <span className="text-gray-300">/</span>
+                        <span className="text-gray-500">{cancha.slots.length}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      <style>{`
+        .cel { width: 42px; height: 34px; cursor: default; font-size: 12px; font-weight: 600; border: 1px solid #f3f4f6; }
+        .cel-libre    { background: #dcfce7; color: #16a34a; cursor: pointer; }
+        .cel-libre:hover { background: #86efac; }
+        .cel-ocupada  { background: #fee2e2; color: #dc2626; }
+        .cel-validando{ background: #fef9c3; color: #b45309; }
+        .cel-pendiente{ background: #fef3c7; color: #d97706; opacity: 0.8; }
+        .leyenda-cel-libre    { background: #dcfce7; border: 1px solid #86efac; }
+        .leyenda-cel-ocupada  { background: #fee2e2; border: 1px solid #fca5a5; }
+        .leyenda-cel-validando{ background: #fef9c3; border: 1px solid #fde047; }
+        .leyenda-cel-pendiente{ background: #fef3c7; border: 1px solid #fde68a; }
+      `}</style>
+    </div>
+  )
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // PANEL PRINCIPAL
 // ══════════════════════════════════════════════════════════════════════════════
 
 const NAV_TABS = [
-  { id: 'reservas',  label: '📋 Reservas' },
-  { id: 'canchas',   label: '⚽ Canchas'  },
-  { id: 'config',    label: '⚙️ Config'   },
+  { id: 'reservas',       label: '📋 Reservas'       },
+  { id: 'disponibilidad', label: '🟢 Disponibilidad' },
+  { id: 'canchas',        label: '⚽ Canchas'         },
+  { id: 'config',         label: '⚙️ Config'          },
 ]
 
 export default function AdminPanel() {
@@ -923,9 +1131,10 @@ export default function AdminPanel() {
 
       {/* Contenido */}
       <div className="max-w-4xl mx-auto px-4 py-5">
-        {seccion === 'reservas' && <SeccionReservas showNotification={showNotification} />}
-        {seccion === 'canchas'  && <SeccionCanchas  showNotification={showNotification} />}
-        {seccion === 'config'   && <SeccionConfig   showNotification={showNotification} />}
+        {seccion === 'reservas'       && <SeccionReservas       showNotification={showNotification} />}
+        {seccion === 'disponibilidad' && <SeccionDisponibilidad showNotification={showNotification} />}
+        {seccion === 'canchas'        && <SeccionCanchas        showNotification={showNotification} />}
+        {seccion === 'config'         && <SeccionConfig         showNotification={showNotification} />}
       </div>
     </div>
   )
