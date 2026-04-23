@@ -7,6 +7,8 @@ import Comprobante from './pages/Comprobante'
 import Estado from './pages/Estado'
 import AdminLogin from './pages/AdminLogin'
 import AdminPanel from './pages/AdminPanel'
+import ClienteLogin from './pages/ClienteLogin'
+import Perfil from './pages/Perfil'
 import { getPublicConfig } from './lib/api'
 import { applyTheme } from './themes'
 
@@ -41,6 +43,8 @@ export default function App() {
         <Route path="/reserva/:canchaId" element={<Reserva />} />
         <Route path="/comprobante/:reservaId" element={<Comprobante />} />
         <Route path="/estado/:reservaId" element={<Estado />} />
+        <Route path="/login" element={<ClienteLogin />} />
+        <Route path="/perfil" element={<Perfil />} />
 
         {/* Admin */}
         <Route path="/admin/login" element={<AdminLogin />} />

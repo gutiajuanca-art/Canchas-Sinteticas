@@ -24,6 +24,18 @@ api.interceptors.response.use(
   },
 )
 
+// Instancia separada para endpoints de cliente (no redirige a /admin/login)
+const clienteApi = axios.create({
+  baseURL: API_URL,
+  timeout: 15000,
+})
+
+clienteApi.interceptors.request.use((config) => {
+  const token = localStorage.getItem('cliente_token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
 // ─── Canchas (público) ─────────────────────────────────────────────────────
 export const getCanchas = () => api.get('/canchas')
 export const getDisponibilidad = (canchaId, fecha) =>
@@ -63,6 +75,12 @@ export const rechazarReserva = (id, motivo) =>
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
 export const loginAdmin = (password) => api.post('/auth/login', { password })
+
+// ─── Auth cliente ──────────────────────────────────────────────────────────
+export const registerCliente = (data) => clienteApi.post('/auth/register', data)
+export const loginCliente = (data) => clienteApi.post('/auth/login-cliente', data)
+export const getMe = () => clienteApi.get('/auth/me')
+export const updateMe = (data) => clienteApi.patch('/auth/me', data)
 
 // ─── Configuración (público) ───────────────────────────────────────────────
 export const getPublicConfig = () => api.get('/config/public')

@@ -2,6 +2,9 @@ import { useNavigate } from 'react-router-dom'
 
 export default function Layout({ children, title, showBack = true }) {
   const navigate = useNavigate()
+  const clienteUser = (() => {
+    try { return JSON.parse(localStorage.getItem('cliente_user') || 'null') } catch { return null }
+  })()
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -18,13 +21,33 @@ export default function Layout({ children, title, showBack = true }) {
               </svg>
             </button>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
             <span className="text-2xl">⚽</span>
-            <div>
+            <div className="min-w-0">
               <h1 className="font-bold text-lg leading-tight">{title || 'Canchas Sintéticas'}</h1>
               {!title && <p className="text-green-100 text-xs">Reservas en línea</p>}
             </div>
           </div>
+          <button
+            onClick={() => navigate(clienteUser ? '/perfil' : '/login')}
+            className="shrink-0 flex items-center gap-1.5 bg-green-700 hover:bg-green-800 px-3 py-1.5 rounded-xl transition-colors text-sm font-medium"
+          >
+            {clienteUser ? (
+              <>
+                <span className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center text-xs font-bold">
+                  {clienteUser.nombre?.charAt(0).toUpperCase()}
+                </span>
+                <span className="hidden sm:inline truncate max-w-20">{clienteUser.nombre?.split(' ')[0]}</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <span>Ingresar</span>
+              </>
+            )}
+          </button>
         </div>
       </header>
 

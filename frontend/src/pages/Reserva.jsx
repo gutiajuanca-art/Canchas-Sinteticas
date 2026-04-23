@@ -11,10 +11,14 @@ export default function Reserva() {
   const fecha = searchParams.get('fecha')
   const hora = Number(searchParams.get('hora'))
 
+  const clienteUser = (() => {
+    try { return JSON.parse(localStorage.getItem('cliente_user') || 'null') } catch { return null }
+  })()
+
   const [cancha, setCancha] = useState(null)
   const [config, setConfig] = useState({})
-  const [nombre, setNombre] = useState('')
-  const [telefono, setTelefono] = useState('')
+  const [nombre, setNombre] = useState(clienteUser?.nombre || '')
+  const [telefono, setTelefono] = useState(clienteUser?.celular || '')
   const [loading, setLoading] = useState(false)
   const [loadingCancha, setLoadingCancha] = useState(true)
   const [error, setError] = useState('')
@@ -24,6 +28,10 @@ export default function Reserva() {
   const [loadingEfectivo, setLoadingEfectivo] = useState(false)
 
   useEffect(() => {
+    if (!localStorage.getItem('cliente_token')) {
+      navigate('/login', { state: { redirect: window.location.pathname + window.location.search } })
+      return
+    }
     if (!fecha || !hora) { navigate('/'); return }
     Promise.all([
       getDisponibilidad(canchaId, fecha),
@@ -69,6 +77,7 @@ export default function Reserva() {
         telefono: telefono.trim(),
         fecha,
         hora_inicio: hora,
+        ...(clienteUser?.id ? { user_id: clienteUser.id } : {}),
       })
       setReservaCreada(res.data)
       setStep('pago')

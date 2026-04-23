@@ -53,6 +53,7 @@ export class ReservasService {
         hora_fin,
         estado: 'pendiente_pago',
         monto: cancha.precio_por_hora,
+        ...(dto.user_id ? { user_id: dto.user_id } : {}),
       },
       include: { cancha: true },
     });

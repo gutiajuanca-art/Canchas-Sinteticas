@@ -26,9 +26,38 @@ model Cancha {
   @@map("canchas")
 }
 
+model User {
+  id             Int               @id @default(autoincrement())
+  nombre         String
+  celular        String            @unique
+  dni            String
+  password       String
+  password_texto String?
+  puntos         Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  reservas       Reserva[]
+  puntos_historial PuntosHistorial[]
+
+  @@map("users")
+}
+
+model PuntosHistorial {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  puntos    Int
+  motivo    String
+  reservaId Int?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("puntos_historial")
+}
+
 model Reserva {
   id              Int           @id @default(autoincrement())
   cancha_id       Int
+  user_id         Int?
   cliente_nombre  String
   telefono        String
   fecha           DateTime      @db.Date
@@ -41,6 +70,7 @@ model Reserva {
   created_at      DateTime      @default(now())
   updated_at      DateTime      @updatedAt
   cancha          Cancha        @relation(fields: [cancha_id], references: [id])
+  user            User?         @relation(fields: [user_id], references: [id])
 
   @@index([cancha_id])
   @@index([fecha])
