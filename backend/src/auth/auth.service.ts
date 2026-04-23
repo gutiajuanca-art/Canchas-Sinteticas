@@ -100,6 +100,54 @@ export class AuthService {
     return updated;
   }
 
+  // ─── Admin: gestión de usuarios ────────────────────────────────────────────
+  async listarUsuarios() {
+    return this.prisma.user.findMany({
+      select: { id: true, nombre: true, celular: true, puntos: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getUsuario(id: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true, nombre: true, celular: true, dni: true, puntos: true, createdAt: true,
+        reservas: { include: { cancha: true }, orderBy: { created_at: 'desc' }, take: 10 },
+      },
+    });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return user;
+  }
+
+  async getUsuarioPassword(id: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { password_texto: true },
+    });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return { password_texto: user.password_texto };
+  }
+
+  async editarUsuario(id: number, nombre?: string, celular?: string) {
+    const data: any = {};
+    if (nombre) data.nombre = nombre;
+    if (celular) {
+      const existe = await this.prisma.user.findFirst({ where: { celular, id: { not: id } } });
+      if (existe) throw new ConflictException('Este celular ya está en uso');
+      data.celular = celular;
+    }
+    if (!Object.keys(data).length) throw new BadRequestException('Sin datos que actualizar');
+    return this.prisma.user.update({ where: { id }, data, select: { id: true, nombre: true, celular: true, puntos: true } });
+  }
+
+  async eliminarUsuario(id: number) {
+    await this.prisma.puntosHistorial.deleteMany({ where: { userId: id } });
+    await this.prisma.user.update({ where: { id }, data: { reservas: { updateMany: { where: {}, data: { user_id: null } } } } });
+    await this.prisma.user.delete({ where: { id } });
+    return { ok: true };
+  }
+
   async getMisPuntos(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

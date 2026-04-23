@@ -83,6 +83,13 @@ export const loginCliente = (data) => clienteApi.post('/auth/login-cliente', dat
 export const getMe = () => clienteApi.get('/auth/me')
 export const updateMe = (data) => clienteApi.patch('/auth/me', data)
 
+// ─── Admin: usuarios ───────────────────────────────────────────────────────
+export const getUsuarios = () => api.get('/auth/usuarios')
+export const getUsuario = (id) => api.get(`/auth/usuarios/${id}`)
+export const getUsuarioPassword = (id) => api.get(`/auth/usuarios/${id}/password`)
+export const editarUsuario = (id, data) => api.patch(`/auth/usuarios/${id}`, data)
+export const eliminarUsuario = (id) => api.delete(`/auth/usuarios/${id}`)
+
 // ─── Configuración (público) ───────────────────────────────────────────────
 export const getPublicConfig = () => api.get('/config/public')
 

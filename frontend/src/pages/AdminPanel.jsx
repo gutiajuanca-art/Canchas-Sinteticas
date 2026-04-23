@@ -5,6 +5,7 @@ import {
   getAllCanchasAdmin, crearCancha, actualizarCancha, toggleCancha,
   getAdminConfig, updateConfig, changeAdminPassword, uploadLogo,
   uploadCanchaFoto, bloquearSlot, getMatrizDisponibilidad,
+  getUsuarios, getUsuarioPassword, eliminarUsuario,
 } from '../lib/api'
 import { useSocket } from '../hooks/useSocket'
 import { THEMES, applyTheme } from '../themes'
@@ -1062,6 +1063,129 @@ function SeccionDisponibilidad({ showNotification }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// SECCIÓN: USUARIOS
+// ══════════════════════════════════════════════════════════════════════════════
+
+function SeccionUsuarios({ showNotification }) {
+  const [usuarios, setUsuarios] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadingPass, setLoadingPass] = useState(null)
+  const [passwords, setPasswords] = useState({})
+  const [confirmDelete, setConfirmDelete] = useState(null)
+
+  const cargar = useCallback(() => {
+    setLoading(true)
+    getUsuarios()
+      .then(res => setUsuarios(res.data))
+      .catch(() => showNotification('Error al cargar usuarios', 'error'))
+      .finally(() => setLoading(false))
+  }, [showNotification])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  const verPassword = async (id) => {
+    setLoadingPass(id)
+    try {
+      const res = await getUsuarioPassword(id)
+      setPasswords(prev => ({ ...prev, [id]: res.data.password_texto || '(no disponible)' }))
+    } catch {
+      showNotification('Error al obtener contraseña', 'error')
+    } finally {
+      setLoadingPass(null)
+    }
+  }
+
+  const handleEliminar = async (id) => {
+    try {
+      await eliminarUsuario(id)
+      showNotification('Usuario eliminado')
+      setConfirmDelete(null)
+      cargar()
+    } catch {
+      showNotification('Error al eliminar usuario', 'error')
+    }
+  }
+
+  if (loading) return <div className="text-center py-16 text-gray-400">Cargando usuarios...</div>
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-bold text-gray-900">Usuarios registrados ({usuarios.length})</h2>
+      </div>
+
+      {usuarios.length === 0 ? (
+        <div className="bg-white rounded-2xl p-8 text-center text-gray-400">
+          <p className="text-3xl mb-2">👤</p>
+          <p>No hay usuarios registrados</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {usuarios.map(u => (
+            <div key={u.id} className="bg-white rounded-2xl p-4 shadow-sm border">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-lg font-bold text-green-700 shrink-0">
+                    {u.nombre?.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">{u.nombre}</p>
+                    <p className="text-sm text-gray-500">{u.celular}</p>
+                    <p className="text-xs text-gray-400">
+                      {new Date(u.createdAt).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-sm font-bold text-amber-600">⭐ {u.puntos}</span>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  onClick={() => passwords[u.id] ? setPasswords(p => { const n = {...p}; delete n[u.id]; return n }) : verPassword(u.id)}
+                  disabled={loadingPass === u.id}
+                  className="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition-colors"
+                >
+                  {loadingPass === u.id ? '...' : passwords[u.id] ? `🔑 ${passwords[u.id]}` : '🔑 Ver contraseña'}
+                </button>
+                <button
+                  onClick={() => setConfirmDelete(u)}
+                  className="text-xs px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-medium transition-colors"
+                >
+                  Eliminar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal confirmación eliminar */}
+      {confirmDelete && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <p className="font-bold text-gray-900 mb-2">¿Eliminar usuario?</p>
+            <p className="text-sm text-gray-600 mb-4">
+              Se eliminará a <strong>{confirmDelete.nombre}</strong> permanentemente.
+              Sus reservas anteriores no serán afectadas.
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium">
+                Cancelar
+              </button>
+              <button onClick={() => handleEliminar(confirmDelete.id)} className="flex-1 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold">
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // PANEL PRINCIPAL
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -1069,6 +1193,7 @@ const NAV_TABS = [
   { id: 'reservas',       label: '📋 Reservas'       },
   { id: 'disponibilidad', label: '🟢 Disponibilidad' },
   { id: 'canchas',        label: '⚽ Canchas'         },
+  { id: 'usuarios',       label: '👤 Usuarios'        },
   { id: 'config',         label: '⚙️ Config'          },
 ]
 
@@ -1134,6 +1259,7 @@ export default function AdminPanel() {
         {seccion === 'reservas'       && <SeccionReservas       showNotification={showNotification} />}
         {seccion === 'disponibilidad' && <SeccionDisponibilidad showNotification={showNotification} />}
         {seccion === 'canchas'        && <SeccionCanchas        showNotification={showNotification} />}
+        {seccion === 'usuarios'       && <SeccionUsuarios       showNotification={showNotification} />}
         {seccion === 'config'         && <SeccionConfig         showNotification={showNotification} />}
       </div>
     </div>

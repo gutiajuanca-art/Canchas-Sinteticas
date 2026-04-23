@@ -3,12 +3,16 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Body,
+  Param,
   UseGuards,
   Request,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { JwtClienteGuard } from './jwt-cliente.guard';
+import { JwtAuthGuard } from './jwt-auth.guard';
 import {
   IsString,
   IsNotEmpty,
@@ -55,6 +59,17 @@ class UpdateMeDto {
   celular?: string;
 }
 
+class EditarUsuarioDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  nombre?: string;
+
+  @IsOptional()
+  @IsString()
+  celular?: string;
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
@@ -90,5 +105,36 @@ export class AuthController {
   @Get('me/puntos')
   getMisPuntos(@Request() req: any) {
     return this.authService.getMisPuntos(req.user.userId);
+  }
+
+  // ─── Admin: usuarios ─────────────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Get('usuarios')
+  listarUsuarios() {
+    return this.authService.listarUsuarios();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('usuarios/:id')
+  getUsuario(@Param('id', ParseIntPipe) id: number) {
+    return this.authService.getUsuario(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('usuarios/:id/password')
+  getUsuarioPassword(@Param('id', ParseIntPipe) id: number) {
+    return this.authService.getUsuarioPassword(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('usuarios/:id')
+  editarUsuario(@Param('id', ParseIntPipe) id: number, @Body() body: EditarUsuarioDto) {
+    return this.authService.editarUsuario(id, body.nombre, body.celular);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('usuarios/:id')
+  eliminarUsuario(@Param('id', ParseIntPipe) id: number) {
+    return this.authService.eliminarUsuario(id);
   }
 }
