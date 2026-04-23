@@ -15,6 +15,19 @@ export class ReservasService {
     private eventsGateway: EventsGateway,
   ) {}
 
+  private async getPrecioHora(horaInicio: number, precioBase: number): Promise<number> {
+    const [cfgDiurno, cfgNocturno, cfgCambio] = await Promise.all([
+      this.prisma.configuracion.findUnique({ where: { clave: 'precio_diurno' } }),
+      this.prisma.configuracion.findUnique({ where: { clave: 'precio_nocturno' } }),
+      this.prisma.configuracion.findUnique({ where: { clave: 'hora_cambio_precio' } }),
+    ]);
+    const horaCambio = cfgCambio ? Number(cfgCambio.valor) : 18;
+    if (horaInicio < horaCambio) {
+      return cfgDiurno ? Number(cfgDiurno.valor) : precioBase;
+    }
+    return cfgNocturno ? Number(cfgNocturno.valor) : precioBase;
+  }
+
   async crear(dto: CrearReservaDto) {
     const { cancha_id, fecha, hora_inicio } = dto;
     const hora_fin = hora_inicio + 1;
@@ -52,7 +65,7 @@ export class ReservasService {
         hora_inicio,
         hora_fin,
         estado: 'pendiente_pago',
-        monto: cancha.precio_por_hora,
+        monto: await this.getPrecioHora(hora_inicio, Number(cancha.precio_por_hora)),
         ...(dto.user_id ? { user_id: dto.user_id } : {}),
       },
       include: { cancha: true },

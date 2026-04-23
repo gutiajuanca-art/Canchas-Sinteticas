@@ -18,10 +18,7 @@ function ModalInfoCancha({ cancha, onClose }) {
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-gray-900">{cancha.nombre}</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded-lg"
-          >
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -29,11 +26,7 @@ function ModalInfoCancha({ cancha, onClose }) {
         </div>
 
         {cancha.foto_url && (
-          <img
-            src={cancha.foto_url}
-            alt={cancha.nombre}
-            className="w-full h-40 object-cover rounded-xl mb-4"
-          />
+          <img src={cancha.foto_url} alt={cancha.nombre} className="w-full h-40 object-cover rounded-xl mb-4" />
         )}
 
         <div className="space-y-3">
@@ -43,7 +36,6 @@ function ModalInfoCancha({ cancha, onClose }) {
               <p className="text-sm text-gray-700">{cancha.descripcion}</p>
             </div>
           )}
-
           <div className="grid grid-cols-2 gap-3">
             {cancha.capacidad && (
               <div className="bg-gray-50 rounded-xl p-3">
@@ -58,28 +50,21 @@ function ModalInfoCancha({ cancha, onClose }) {
               </div>
             )}
           </div>
-
           {cancha.deportes && (
             <div className="bg-green-50 rounded-xl p-3">
               <p className="text-xs text-green-600 font-medium mb-2">🏅 Deportes disponibles</p>
               <div className="flex flex-wrap gap-2">
                 {cancha.deportes.split(',').map(d => (
-                  <span
-                    key={d.trim()}
-                    className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-medium"
-                  >
+                  <span key={d.trim()} className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-medium">
                     {d.trim()}
                   </span>
                 ))}
               </div>
             </div>
           )}
-
           <div className="bg-gray-50 rounded-xl p-3 flex items-center justify-between">
             <span className="text-sm text-gray-600">Precio por hora</span>
-            <span className="text-lg font-bold text-green-700">
-              S/ {Number(cancha.precio_por_hora).toFixed(2)}
-            </span>
+            <span className="text-lg font-bold text-green-700">S/ {Number(cancha.precio_por_hora).toFixed(2)}</span>
           </div>
         </div>
       </div>
@@ -87,17 +72,16 @@ function ModalInfoCancha({ cancha, onClose }) {
   )
 }
 
-// ─── Slot Tile (grid item) ──────────────────────────────────────────────────
 function formatHora(h) {
   const ampm = h >= 12 ? 'PM' : 'AM'
   const h12 = h > 12 ? h - 12 : h === 0 ? 12 : h
   return `${h12}:00`
 }
 
-function SlotTile({ slot, onSelect, index }) {
+function SlotTile({ slot, selected, onToggle, index }) {
   const desde = formatHora(slot.hora_inicio)
   const hasta = formatHora(slot.hora_fin)
-  const ampm  = slot.hora_fin >= 12 ? (slot.hora_fin > 12 ? 'PM' : 'PM') : 'AM'
+  const ampm  = slot.hora_fin >= 12 ? 'PM' : 'AM'
 
   if (!slot.disponible) {
     return (
@@ -115,19 +99,22 @@ function SlotTile({ slot, onSelect, index }) {
 
   return (
     <button
-      onClick={() => onSelect(slot)}
-      className="slot-tile slot-libre rounded-2xl p-3 flex flex-col items-center justify-center text-center transition-all active:scale-95 hover:scale-105"
+      onClick={() => onToggle(slot.hora_inicio)}
+      className={`slot-tile rounded-2xl p-3 flex flex-col items-center justify-center text-center transition-all active:scale-95 ${
+        selected ? 'slot-seleccionado' : 'slot-libre hover:scale-105'
+      }`}
       style={{ animationDelay: `${index * 30}ms` }}
     >
-      <span className="text-lg mb-0.5">🟢</span>
-      <p className="text-xs font-bold text-green-800 leading-tight">{desde}</p>
-      <p className="text-xs text-green-700 leading-tight">{hasta} {ampm}</p>
-      <p className="text-[10px] text-green-600 mt-1 font-semibold uppercase tracking-wide">Reservar</p>
+      <span className="text-lg mb-0.5">{selected ? '✅' : '🟢'}</span>
+      <p className={`text-xs font-bold leading-tight ${selected ? 'text-white' : 'text-green-800'}`}>{desde}</p>
+      <p className={`text-xs leading-tight ${selected ? 'text-green-100' : 'text-green-700'}`}>{hasta} {ampm}</p>
+      <p className={`text-[10px] mt-1 font-semibold uppercase tracking-wide ${selected ? 'text-green-100' : 'text-green-600'}`}>
+        {selected ? 'Seleccionado' : 'Libre'}
+      </p>
     </button>
   )
 }
 
-// ─── Página Horarios ───────────────────────────────────────────────────────
 export default function Horarios() {
   const { canchaId } = useParams()
   const [searchParams] = useSearchParams()
@@ -138,6 +125,7 @@ export default function Horarios() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showModal, setShowModal] = useState(false)
+  const [selectedHoras, setSelectedHoras] = useState(new Set())
 
   const cargarDisponibilidad = useCallback(() => {
     setLoading(true)
@@ -161,8 +149,18 @@ export default function Horarios() {
     if (canchaId && fecha) joinCancha(Number(canchaId), fecha)
   }, [canchaId, fecha, joinCancha])
 
-  const handleSelectSlot = (slot) => {
-    navigate(`/reserva/${canchaId}?fecha=${fecha}&hora=${slot.hora_inicio}`)
+  const toggleSlot = (hora) => {
+    setSelectedHoras(prev => {
+      const next = new Set(prev)
+      next.has(hora) ? next.delete(hora) : next.add(hora)
+      return next
+    })
+  }
+
+  const handleContinuar = () => {
+    if (selectedHoras.size === 0) return
+    const horasOrdenadas = [...selectedHoras].sort((a, b) => a - b).join(',')
+    navigate(`/reserva/${canchaId}?fecha=${fecha}&horas=${horasOrdenadas}`)
   }
 
   const fechaLabel = fecha
@@ -191,15 +189,13 @@ export default function Horarios() {
 
   const disponibles = data?.slots?.filter(s => s.disponible).length || 0
   const ocupados    = (data?.slots?.length || 0) - disponibles
+  const precioTotal = selectedHoras.size * Number(data?.cancha?.precio_por_hora || 0)
 
   return (
     <Layout title="Horarios Disponibles">
-      {/* Modal info cancha */}
-      {showModal && (
-        <ModalInfoCancha cancha={data?.cancha} onClose={() => setShowModal(false)} />
-      )}
+      {showModal && <ModalInfoCancha cancha={data?.cancha} onClose={() => setShowModal(false)} />}
 
-      {/* Info cancha con botón ℹ️ */}
+      {/* Info cancha */}
       <div className="card mb-4">
         <div className="flex items-center justify-between">
           <div>
@@ -207,8 +203,7 @@ export default function Horarios() {
               <h2 className="font-bold text-gray-900">{data?.cancha?.nombre}</h2>
               <button
                 onClick={() => setShowModal(true)}
-                className="w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-colors text-sm font-bold flex-shrink-0"
-                title="Ver información de la cancha"
+                className="w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 text-sm font-bold"
               >
                 ℹ
               </button>
@@ -224,7 +219,7 @@ export default function Horarios() {
         </div>
       </div>
 
-      {/* Leyenda + estado en vivo */}
+      {/* Leyenda */}
       <div className="flex items-center gap-4 mb-4 text-sm">
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 bg-green-500 rounded-full inline-block"></span>
@@ -240,10 +235,23 @@ export default function Horarios() {
         </span>
       </div>
 
-      {/* Grid de slots */}
-      <div className="slots-grid">
+      {selectedHoras.size > 0 && (
+        <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between text-sm">
+          <span className="text-green-700 font-medium">{selectedHoras.size} hora{selectedHoras.size > 1 ? 's' : ''} seleccionada{selectedHoras.size > 1 ? 's' : ''}</span>
+          <span className="font-bold text-green-800">Total: S/ {precioTotal.toFixed(2)}</span>
+        </div>
+      )}
+
+      {/* Grid de slots — con espacio extra abajo para el botón sticky */}
+      <div className="slots-grid mb-24">
         {data?.slots?.map((slot, i) => (
-          <SlotTile key={slot.hora_inicio} slot={slot} onSelect={handleSelectSlot} index={i} />
+          <SlotTile
+            key={slot.hora_inicio}
+            slot={slot}
+            selected={selectedHoras.has(slot.hora_inicio)}
+            onToggle={toggleSlot}
+            index={i}
+          />
         ))}
       </div>
 
@@ -252,9 +260,22 @@ export default function Horarios() {
           <p className="text-4xl mb-3">😔</p>
           <p className="font-semibold text-gray-700">No hay horarios disponibles</p>
           <p className="text-sm text-gray-500 mt-1">Prueba con otra fecha</p>
-          <button onClick={() => navigate('/')} className="btn-primary mt-4">
-            Cambiar Fecha
-          </button>
+          <button onClick={() => navigate('/')} className="btn-primary mt-4">Cambiar Fecha</button>
+        </div>
+      )}
+
+      {/* Botón Siguiente — sticky */}
+      {selectedHoras.size > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 shadow-lg z-20">
+          <div className="max-w-lg mx-auto">
+            <button
+              onClick={handleContinuar}
+              className="btn-primary flex items-center justify-between"
+            >
+              <span>Continuar con {selectedHoras.size} hora{selectedHoras.size > 1 ? 's' : ''}</span>
+              <span className="font-bold">S/ {precioTotal.toFixed(2)} →</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -283,6 +304,11 @@ export default function Horarios() {
           background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
           border-color: #4ade80;
           box-shadow: 0 4px 12px rgba(34,197,94,0.22);
+        }
+        .slot-seleccionado {
+          background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+          border: 2px solid #15803d;
+          box-shadow: 0 4px 12px rgba(22,163,74,0.35);
         }
         .slot-ocupado {
           background: #fef2f2;

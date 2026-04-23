@@ -613,6 +613,7 @@ function SeccionConfig({ showNotification }) {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
     negocio_nombre: '', yape_numero: '', yape_nombre: '', negocio_logo: '',
+    precio_diurno: '', precio_nocturno: '', hora_cambio_precio: '',
   })
   const [passForm, setPassForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [savingPass, setSavingPass] = useState(false)
@@ -628,10 +629,13 @@ function SeccionConfig({ showNotification }) {
         res.data.forEach(e => { map[e.clave] = e.valor })
         setConfig(map)
         setForm({
-          negocio_nombre: map.negocio_nombre || '',
-          yape_numero:    map.yape_numero    || '',
-          yape_nombre:    map.yape_nombre    || '',
-          negocio_logo:   map.negocio_logo   || '',
+          negocio_nombre:     map.negocio_nombre     || '',
+          yape_numero:        map.yape_numero        || '',
+          yape_nombre:        map.yape_nombre        || '',
+          negocio_logo:       map.negocio_logo       || '',
+          precio_diurno:      map.precio_diurno      || '',
+          precio_nocturno:    map.precio_nocturno    || '',
+          hora_cambio_precio: map.hora_cambio_precio || '18',
         })
         setTema(map.tema_activo || 'verde')
       })
@@ -656,11 +660,15 @@ function SeccionConfig({ showNotification }) {
   const handleGuardarNegocio = async () => {
     setSaving(true)
     try {
-      await Promise.all([
+      const updates = [
         updateConfig('negocio_nombre', form.negocio_nombre),
         updateConfig('yape_numero',    form.yape_numero),
         updateConfig('yape_nombre',    form.yape_nombre),
-      ])
+      ]
+      if (form.precio_diurno)      updates.push(updateConfig('precio_diurno',      form.precio_diurno))
+      if (form.precio_nocturno)    updates.push(updateConfig('precio_nocturno',    form.precio_nocturno))
+      if (form.hora_cambio_precio) updates.push(updateConfig('hora_cambio_precio', form.hora_cambio_precio))
+      await Promise.all(updates)
       showNotification('✅ Configuración guardada')
     } catch {
       showNotification('❌ Error al guardar configuración', 'error')
@@ -730,6 +738,29 @@ function SeccionConfig({ showNotification }) {
               <input className="input" value={form.yape_nombre} onChange={e => setForm(f => ({ ...f, yape_nombre: e.target.value }))} placeholder="Nombre del dueño" />
             </div>
           </div>
+
+          {/* Precios por horario */}
+          <div className="pt-2 border-t border-gray-100">
+            <p className="text-sm font-semibold text-gray-700 mb-3">💰 Precios por horario</p>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="label">S/ Diurno (por hora)</label>
+                <input className="input" type="number" step="0.50" min="0" value={form.precio_diurno} onChange={e => setForm(f => ({ ...f, precio_diurno: e.target.value }))} placeholder="40.00" />
+                <p className="text-xs text-gray-400 mt-1">Antes de las 6pm</p>
+              </div>
+              <div>
+                <label className="label">S/ Nocturno (por hora)</label>
+                <input className="input" type="number" step="0.50" min="0" value={form.precio_nocturno} onChange={e => setForm(f => ({ ...f, precio_nocturno: e.target.value }))} placeholder="50.00" />
+                <p className="text-xs text-gray-400 mt-1">Desde las 6pm</p>
+              </div>
+              <div>
+                <label className="label">Hora de cambio</label>
+                <input className="input" type="number" min="0" max="23" value={form.hora_cambio_precio} onChange={e => setForm(f => ({ ...f, hora_cambio_precio: e.target.value }))} placeholder="18" />
+                <p className="text-xs text-gray-400 mt-1">En formato 24h</p>
+              </div>
+            </div>
+          </div>
+
           <div>
             <label className="label">Logo del negocio</label>
             {form.negocio_logo && (
