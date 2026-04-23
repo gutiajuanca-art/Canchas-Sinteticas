@@ -100,6 +100,22 @@ export class AuthService {
     return updated;
   }
 
+  async getMisPuntos(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { puntos: true },
+    });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+
+    const historial = await this.prisma.puntosHistorial.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    return { puntos: user.puntos, historial };
+  }
+
   validateToken(token: string) {
     try {
       return this.jwtService.verify(token);

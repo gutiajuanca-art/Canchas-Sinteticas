@@ -11,6 +11,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -18,6 +19,7 @@ import { extname } from 'path';
 import { ReservasService } from './reservas.service';
 import { CrearReservaDto } from './reservas.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { JwtClienteGuard } from '../auth/jwt-cliente.guard';
 import { IsOptional, IsString } from 'class-validator';
 
 class RechazarDto {
@@ -115,5 +117,15 @@ export class ReservasController {
     @Body() body: RechazarDto,
   ) {
     return this.reservasService.rechazar(id, body.motivo);
+  }
+
+  // ─── Cliente: canjear puntos ─────────────────────────────────────────────
+  @UseGuards(JwtClienteGuard)
+  @Patch(':id/canjear-puntos')
+  canjearPuntos(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: any,
+  ) {
+    return this.reservasService.canjearPuntos(id, req.user.userId);
   }
 }

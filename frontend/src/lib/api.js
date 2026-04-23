@@ -61,6 +61,7 @@ export const getReserva = (id) => api.get(`/reservas/${id}`)
 export const getMisReservas = (telefono) =>
   api.get(`/reservas/mis?telefono=${encodeURIComponent(telefono)}`)
 export const marcarEfectivo = (id) => api.patch(`/reservas/${id}/efectivo`)
+export const canjearPuntos = (id) => clienteApi.patch(`/reservas/${id}/canjear-puntos`)
 export const subirComprobante = (id, formData) =>
   api.post(`/reservas/${id}/comprobante`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

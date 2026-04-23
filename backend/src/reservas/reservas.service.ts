@@ -165,7 +165,58 @@ export class ReservasService {
       include: { cancha: true },
     });
 
+    // Acumular puntos si la reserva tiene usuario asociado
+    if (reserva.user_id) {
+      await this.prisma.user.update({
+        where: { id: reserva.user_id },
+        data: { puntos: { increment: 10 } },
+      });
+      await this.prisma.puntosHistorial.create({
+        data: {
+          userId: reserva.user_id,
+          puntos: 10,
+          motivo: `Reserva confirmada #${id}`,
+          reservaId: id,
+        },
+      });
+    }
+
     this.eventsGateway.emitReservaConfirmada(updated);
+    return updated;
+  }
+
+  async canjearPuntos(id: number, userId: number) {
+    const reserva = await this.findOne(id);
+    if (reserva.estado !== 'pendiente_pago') {
+      throw new BadRequestException('Solo se puede canjear en reservas pendientes de pago');
+    }
+    if (reserva.user_id !== userId) {
+      throw new BadRequestException('Esta reserva no te pertenece');
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.puntos < 100) {
+      throw new BadRequestException('Necesitas al menos 100 puntos para canjear');
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { puntos: { decrement: 100 } },
+    });
+    await this.prisma.puntosHistorial.create({
+      data: {
+        userId,
+        puntos: -100,
+        motivo: `Canje reserva gratis #${id}`,
+        reservaId: id,
+      },
+    });
+
+    const updated = await this.prisma.reserva.update({
+      where: { id },
+      data: { monto: 0, notas: 'Pagado con 100 puntos' },
+      include: { cancha: true },
+    });
     return updated;
   }
 

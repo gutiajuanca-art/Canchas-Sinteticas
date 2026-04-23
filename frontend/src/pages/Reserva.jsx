@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { getDisponibilidad, crearReserva, getPublicConfig, marcarEfectivo } from '../lib/api'
+import { getDisponibilidad, crearReserva, getPublicConfig, marcarEfectivo, canjearPuntos } from '../lib/api'
 import yapeImg from '../yape/yape.png'
 
 export default function Reserva() {
@@ -26,6 +26,8 @@ export default function Reserva() {
   const [reservaCreada, setReservaCreada] = useState(null)
   const [metodoPago, setMetodoPago] = useState('yape')
   const [loadingEfectivo, setLoadingEfectivo] = useState(false)
+  const [loadingCanje, setLoadingCanje] = useState(false)
+  const puedeCanjer = (clienteUser?.puntos || 0) >= 100
 
   useEffect(() => {
     if (!localStorage.getItem('cliente_token')) {
@@ -270,6 +272,50 @@ export default function Reserva() {
           </div>
         </div>
       </div>
+
+      {/* Banner canje de puntos */}
+      {puedeCanjer && (
+        <div className="card mb-4 bg-amber-50 border-amber-300">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl">⭐</span>
+            <div className="flex-1">
+              <p className="font-bold text-amber-800 text-sm">¡Tienes 100 puntos!</p>
+              <p className="text-xs text-amber-700 mt-0.5">
+                Puedes reservar esta hora <strong>gratis</strong> usando tus puntos acumulados.
+              </p>
+              <p className="text-xs text-amber-600 mt-1">Tienes {clienteUser.puntos} puntos disponibles.</p>
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              setLoadingCanje(true)
+              setError('')
+              try {
+                const resReserva = await crearReserva({
+                  cancha_id: Number(canchaId),
+                  cliente_nombre: nombre.trim() || clienteUser.nombre,
+                  telefono: telefono.trim() || clienteUser.celular,
+                  fecha,
+                  hora_inicio: hora,
+                  user_id: clienteUser.id,
+                })
+                await canjearPuntos(resReserva.data.id)
+                setReservaCreada({ ...resReserva.data, monto: 0 })
+                setStep('pago')
+              } catch (err) {
+                const msg = err.response?.data?.message
+                setError(Array.isArray(msg) ? msg.join(', ') : msg || 'Error al canjear')
+              } finally {
+                setLoadingCanje(false)
+              }
+            }}
+            disabled={loadingCanje}
+            className="mt-3 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-colors"
+          >
+            {loadingCanje ? 'Canjeando...' : '⭐ Usar 100 puntos y reservar gratis'}
+          </button>
+        </div>
+      )}
 
       {/* Formulario */}
       <div className="card space-y-4">

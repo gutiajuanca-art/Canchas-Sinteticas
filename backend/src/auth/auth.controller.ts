@@ -85,4 +85,10 @@ export class AuthController {
   updateMe(@Request() req: any, @Body() body: UpdateMeDto) {
     return this.authService.updateMe(req.user.userId, body.nombre, body.celular);
   }
+
+  @UseGuards(JwtClienteGuard)
+  @Get('me/puntos')
+  getMisPuntos(@Request() req: any) {
+    return this.authService.getMisPuntos(req.user.userId);
+  }
 }

@@ -143,13 +143,28 @@ export default function Perfil() {
           </div>
         )}
 
-        {/* Puntos */}
-        <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-3">
-          <span className="text-2xl">⭐</span>
-          <div>
-            <p className="text-xs text-amber-600 font-medium">Mis puntos</p>
+        {/* Puntos con barra de progreso */}
+        <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">⭐</span>
+              <p className="text-sm font-semibold text-amber-700">Mis puntos</p>
+            </div>
             <p className="text-2xl font-bold text-amber-700">{user?.puntos || 0}</p>
           </div>
+          <div className="w-full bg-amber-200 rounded-full h-2.5 mb-2">
+            <div
+              className="bg-amber-500 h-2.5 rounded-full transition-all"
+              style={{ width: `${Math.min((user?.puntos || 0), 100)}%` }}
+            />
+          </div>
+          {(user?.puntos || 0) >= 100 ? (
+            <p className="text-xs text-green-700 font-semibold">¡Tienes una reserva gratis disponible!</p>
+          ) : (
+            <p className="text-xs text-amber-600">
+              Te faltan <strong>{100 - (user?.puntos || 0)}</strong> puntos para una reserva gratis
+            </p>
+          )}
         </div>
       </div>
 
