@@ -56,7 +56,7 @@ const TABS = [
 // Tabs visibles en la vista principal (sin rechazadas)
 const TABS_ACTIVOS = TABS.filter(t => !t.esRechazadas)
 
-function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
+function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) {
   const [open, setOpen] = useState(false)
   const [showComprobante, setShowComprobante] = useState(false)
   const [motivoRechazo, setMotivoRechazo] = useState('')
@@ -168,7 +168,7 @@ function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
 
           {/* Acciones */}
           {canAccion && (
-            <div className="p-4">
+            <div className="p-4 border-b">
               {!showMotivo ? (
                 <div className="flex gap-2">
                   <button
@@ -194,10 +194,11 @@ function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
                     onChange={e => setMotivoRechazo(e.target.value)}
                     placeholder="Motivo del rechazo (opcional)"
                     className="input text-sm py-2"
+                    autoFocus
                   />
                   <div className="flex gap-2">
                     <button
-                      onClick={() => onRechazar(reserva.id, motivoRechazo)}
+                      onClick={() => { onRechazar(reserva, motivoRechazo); setShowMotivo(false) }}
                       disabled={isLoading}
                       className="btn-danger flex-1 text-sm py-2"
                     >
@@ -214,6 +215,16 @@ function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
               )}
             </div>
           )}
+
+          {/* Eliminar (disponible para cualquier estado) */}
+          <div className="px-4 py-3 flex justify-end">
+            <button
+              onClick={() => onEliminar(reserva)}
+              className="text-xs px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 font-medium transition-colors flex items-center gap-1"
+            >
+              🗑️ Eliminar reserva
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -227,6 +238,8 @@ function SeccionReservas({ showNotification }) {
   const [loading, setLoading] = useState(true)
   const [loadingId, setLoadingId] = useState(null)
   const [loadingEliminar, setLoadingEliminar] = useState(null)
+  // { type: 'eliminar'|'rechazar', reserva, motivo? }
+  const [confirmPendiente, setConfirmPendiente] = useState(null)
 
   const getParams = useCallback(() => {
     const tab = TABS.find(t => t.id === activeTab)
@@ -264,26 +277,41 @@ function SeccionReservas({ showNotification }) {
     } finally { setLoadingId(null) }
   }
 
-  const handleRechazar = async (id, motivo) => {
-    setLoadingId(id)
-    try {
-      await rechazarReserva(id, motivo)
-      showNotification('🚫 Reserva rechazada')
-      cargar()
-    } catch {
-      showNotification('❌ Error al rechazar', 'error')
-    } finally { setLoadingId(null) }
+  // Abre el modal de confirmación para rechazar
+  const handleRechazar = (reserva, motivo) => {
+    setConfirmPendiente({ type: 'rechazar', reserva, motivo })
   }
 
-  const handleEliminar = async (id) => {
-    setLoadingEliminar(id)
-    try {
-      await eliminarReserva(id)
-      showNotification('🗑️ Reserva eliminada')
-      cargar()
-    } catch {
-      showNotification('❌ Error al eliminar', 'error')
-    } finally { setLoadingEliminar(null) }
+  // Abre el modal de confirmación para eliminar
+  const handleEliminar = (reserva) => {
+    setConfirmPendiente({ type: 'eliminar', reserva })
+  }
+
+  // Ejecuta la acción confirmada
+  const handleConfirmar = async () => {
+    if (!confirmPendiente) return
+    const { type, reserva, motivo } = confirmPendiente
+    setConfirmPendiente(null)
+
+    if (type === 'rechazar') {
+      setLoadingId(reserva.id)
+      try {
+        await rechazarReserva(reserva.id, motivo)
+        showNotification('🚫 Reserva rechazada')
+        cargar()
+      } catch {
+        showNotification('❌ Error al rechazar', 'error')
+      } finally { setLoadingId(null) }
+    } else {
+      setLoadingEliminar(reserva.id)
+      try {
+        await eliminarReserva(reserva.id)
+        showNotification('🗑️ Reserva eliminada')
+        cargar()
+      } catch {
+        showNotification('❌ Error al eliminar', 'error')
+      } finally { setLoadingEliminar(null) }
+    }
   }
 
   const counts = {
@@ -374,26 +402,58 @@ function SeccionReservas({ showNotification }) {
       ) : (
         <div className="space-y-3">
           {reservas.map(r => (
-            <div key={r.id}>
-              <ReservaCard
-                reserva={r}
-                onAprobar={handleAprobar}
-                onRechazar={handleRechazar}
-                loadingId={loadingId}
-              />
-              {r.estado === 'rechazada' && (
-                <div className="flex justify-end mt-1">
-                  <button
-                    onClick={() => handleEliminar(r.id)}
-                    disabled={loadingEliminar === r.id}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 font-medium transition-colors"
-                  >
-                    {loadingEliminar === r.id ? 'Eliminando...' : '🗑️ Eliminar'}
-                  </button>
-                </div>
-              )}
-            </div>
+            <ReservaCard
+              key={r.id}
+              reserva={r}
+              onAprobar={handleAprobar}
+              onRechazar={handleRechazar}
+              onEliminar={handleEliminar}
+              loadingId={loadingId}
+            />
           ))}
+        </div>
+      )}
+
+      {/* Modal confirmación eliminar / rechazar */}
+      {confirmPendiente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            {confirmPendiente.type === 'eliminar' ? (
+              <>
+                <p className="text-lg font-bold text-gray-900 mb-2">¿Eliminar reserva?</p>
+                <p className="text-sm text-gray-600 mb-1">
+                  Esta acción <strong>no se puede deshacer</strong>.
+                </p>
+                <p className="text-sm text-gray-700 bg-gray-50 rounded-xl p-3 mb-4">
+                  <strong>{confirmPendiente.reserva.cliente_nombre}</strong><br />
+                  {confirmPendiente.reserva.cancha?.nombre} · {new Date(confirmPendiente.reserva.fecha.split('T')[0] + 'T12:00:00').toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })} · {formatHora(confirmPendiente.reserva.hora_inicio)}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-lg font-bold text-gray-900 mb-2">¿Rechazar reserva?</p>
+                <p className="text-sm text-gray-700 bg-gray-50 rounded-xl p-3 mb-4">
+                  <strong>{confirmPendiente.reserva.cliente_nombre}</strong><br />
+                  {confirmPendiente.reserva.cancha?.nombre} · {formatHora(confirmPendiente.reserva.hora_inicio)}
+                  {confirmPendiente.motivo && <><br /><span className="text-gray-500 text-xs">Motivo: {confirmPendiente.motivo}</span></>}
+                </p>
+              </>
+            )}
+            <div className="flex gap-3">
+              <button
+                onClick={handleConfirmar}
+                className="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold transition-colors"
+              >
+                {confirmPendiente.type === 'eliminar' ? 'Sí, eliminar' : 'Sí, rechazar'}
+              </button>
+              <button
+                onClick={() => setConfirmPendiente(null)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold transition-colors"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -1328,7 +1388,7 @@ function SeccionDisponibilidad({ showNotification }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {matriz.canchas.slice(0, 1).map((cancha, ri) => (
+                  {matriz.canchas.map((cancha, ri) => (
                     <tr key={cancha.id} className={ri % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
                       <td className={`px-3 py-1.5 font-semibold text-gray-800 sticky left-0 z-10 border-r text-[11px] ${ri % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
                         {cancha.nombre}

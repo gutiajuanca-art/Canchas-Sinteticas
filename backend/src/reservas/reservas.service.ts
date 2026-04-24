@@ -199,10 +199,7 @@ export class ReservasService {
   }
 
   async eliminar(id: number) {
-    const reserva = await this.findOne(id);
-    if (reserva.estado !== 'rechazada') {
-      throw new BadRequestException('Solo se pueden eliminar reservas rechazadas');
-    }
+    await this.findOne(id);
     await this.prisma.reserva.delete({ where: { id } });
     return { ok: true };
   }
