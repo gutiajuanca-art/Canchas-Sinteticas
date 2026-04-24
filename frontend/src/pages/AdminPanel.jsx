@@ -932,7 +932,7 @@ function SeccionConfig({ showNotification }) {
 // SECCIÓN: DISPONIBILIDAD (MATRIZ)
 // ══════════════════════════════════════════════════════════════════════════════
 
-const HORAS_MATRIZ = Array.from({ length: 17 }, (_, i) => i + 6) // 6..22
+const HORAS_MATRIZ = Array.from({ length: 17 }, (_, i) => i + 6) // 6:00..22:00 (fin 23:00)
 
 function celColor(estado) {
   if (estado === null)           return 'cel-libre'
@@ -1078,7 +1078,7 @@ function SeccionDisponibilidad({ showNotification }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {matriz.canchas.map((cancha, ri) => (
+                  {matriz.canchas.slice(0, 1).map((cancha, ri) => (
                     <tr key={cancha.id} className={ri % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
                       <td className={`px-3 py-1.5 font-semibold text-gray-800 sticky left-0 z-10 border-r text-[11px] ${ri % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
                         {cancha.nombre}
