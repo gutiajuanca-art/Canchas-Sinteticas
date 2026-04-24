@@ -148,18 +148,64 @@ export default function Home() {
   }
 
   const negocioNombre = configData.negocio_nombre || 'Canchas Sintéticas'
+  const negocioLogo   = configData.negocio_logo   || ''
   const yapeNumero    = configData.yape_numero || ''
   const negocioTel    = configData.negocio_telefono || configData.yape_numero || ''
   const whatsappText  = encodeURIComponent(
     `¡Reserva tu cancha fácil y rápido! 🏟️ https://canchas.rodosys.com`
   )
 
+  // Iniciales del negocio para el fallback
+  const iniciales = negocioNombre
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0].toUpperCase())
+    .join('')
+
   return (
     <Layout showBack={false}>
       {/* Hero */}
       <div className="bg-gradient-to-br from-green-500 to-green-700 rounded-2xl p-6 text-white mb-6 text-center shadow-lg">
-        <div className="text-5xl mb-3">🏟️</div>
-        <h2 className="text-2xl font-bold mb-1">Reserva tu Cancha</h2>
+        {/* Logo o iniciales */}
+        <div className="flex justify-center mb-3">
+          {negocioLogo ? (
+            <img
+              src={negocioLogo}
+              alt={negocioNombre}
+              style={{
+                maxWidth: 120,
+                height: 'auto',
+                borderRadius: 12,
+                boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+                background: 'rgba(255,255,255,0.12)',
+              }}
+            />
+          ) : (
+            <div style={{
+              width: 80,
+              height: 80,
+              borderRadius: '50%',
+              background: '#1B4332',
+              boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 28,
+              fontWeight: 800,
+              color: '#fff',
+              letterSpacing: 2,
+              border: '3px solid rgba(255,255,255,0.2)',
+            }}>
+              {iniciales}
+            </div>
+          )}
+        </div>
+        {/* Nombre del negocio */}
+        <p className="text-white font-bold text-lg tracking-wide mb-1 drop-shadow">
+          {negocioNombre}
+        </p>
+        <h2 className="text-xl font-semibold mb-1 text-green-50">Reserva tu Cancha</h2>
         <p className="text-green-100 text-sm">Selecciona fecha y horario desde tu celular</p>
 
         {/* Botón compartir WhatsApp */}
