@@ -143,7 +143,7 @@ export class AuthService {
 
   async eliminarUsuario(id: number) {
     await this.prisma.puntosHistorial.deleteMany({ where: { userId: id } });
-    await this.prisma.user.update({ where: { id }, data: { reservas: { updateMany: { where: {}, data: { user_id: null } } } } });
+    await this.prisma.reserva.updateMany({ where: { user_id: id }, data: { user_id: null } });
     await this.prisma.user.delete({ where: { id } });
     return { ok: true };
   }
