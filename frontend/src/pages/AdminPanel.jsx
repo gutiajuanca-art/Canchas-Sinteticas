@@ -776,6 +776,7 @@ function SeccionConfig({ showNotification }) {
       fd.append('logo', logoFile)
       const res = await uploadLogo(fd)
       setForm(f => ({ ...f, negocio_logo: res.data.url }))
+      localStorage.setItem('negocio_logo', res.data.url)
       setLogoFile(null)
       showNotification('✅ Logo subido correctamente')
     } catch {
@@ -854,8 +855,19 @@ function SeccionConfig({ showNotification }) {
 
           <div>
             <label className="label">Logo del negocio</label>
-            {form.negocio_logo && (
-              <img src={form.negocio_logo} alt="Logo actual" className="h-16 rounded-lg border object-contain mb-2" />
+            {form.negocio_logo ? (
+              <div className="flex items-center gap-3 mb-2">
+                <img src={form.negocio_logo} alt="Logo actual" className="h-16 w-16 rounded-xl border object-contain bg-gray-50 p-1" />
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Logo actual</p>
+                  <p className="text-xs text-green-600">Aparece en el header del cliente y admin</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 mb-2 p-3 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                <span className="text-3xl">📷</span>
+                <p className="text-xs text-gray-400">No hay logo configurado</p>
+              </div>
             )}
             <div className="flex gap-2 items-center">
               <input
@@ -873,9 +885,31 @@ function SeccionConfig({ showNotification }) {
                 {uploadingLogo ? 'Subiendo...' : 'Subir'}
               </button>
             </div>
-            {logoFile && (
-              <p className="text-xs text-gray-500 mt-1">Archivo: {logoFile.name}</p>
-            )}
+            {logoFile && <p className="text-xs text-gray-500 mt-1">Archivo: {logoFile.name}</p>}
+          </div>
+
+          {/* Descarga de QR */}
+          <div className="pt-3 border-t border-gray-100">
+            <p className="text-sm font-semibold text-gray-700 mb-2">📲 QR del sitio</p>
+            <div className="flex items-center gap-3">
+              <img
+                src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://canchas.rodosys.com/"
+                alt="QR canchas.rodosys.com"
+                className="w-24 h-24 rounded-xl border bg-white p-1"
+              />
+              <div>
+                <p className="text-xs text-gray-500 mb-2">canchas.rodosys.com</p>
+                <a
+                  href="https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=https://canchas.rodosys.com/"
+                  download="qr-canchas.png"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs bg-gray-800 hover:bg-gray-700 text-white font-semibold px-3 py-2 rounded-lg transition-colors"
+                >
+                  ⬇️ Descargar QR
+                </a>
+              </div>
+            </div>
           </div>
         </div>
         <button onClick={handleGuardarNegocio} disabled={saving} className="btn-primary py-2.5">
@@ -1341,8 +1375,16 @@ export default function AdminPanel() {
       {/* Header */}
       <header className="bg-gray-900 text-white px-4 py-4 shadow-lg sticky top-0 z-40">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">⚽</span>
+          <div className="flex items-center gap-3">
+            {localStorage.getItem('negocio_logo') ? (
+              <img
+                src={localStorage.getItem('negocio_logo')}
+                alt="Logo"
+                className="h-9 w-9 rounded-lg object-contain bg-white/10 p-0.5"
+              />
+            ) : (
+              <span className="text-2xl">⚽</span>
+            )}
             <div>
               <h1 className="font-bold text-lg">Panel Admin</h1>
               <p className="text-gray-400 text-xs flex items-center gap-1">

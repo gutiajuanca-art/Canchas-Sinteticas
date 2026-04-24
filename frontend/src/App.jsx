@@ -30,6 +30,9 @@ export default function App() {
         res.data.forEach(e => { map[e.clave] = e.valor })
         const tema = map.tema_activo || 'verde'
         applyTheme(tema)
+        if (map.negocio_logo) localStorage.setItem('negocio_logo', map.negocio_logo)
+        else localStorage.removeItem('negocio_logo')
+        if (map.negocio_nombre) localStorage.setItem('negocio_nombre', map.negocio_nombre)
       })
       .catch(() => {})
   }, [])

@@ -5,16 +5,18 @@ export default function Layout({ children, title, showBack = true }) {
   const clienteUser = (() => {
     try { return JSON.parse(localStorage.getItem('cliente_user') || 'null') } catch { return null }
   })()
+  const logoUrl     = localStorage.getItem('negocio_logo') || null
+  const negocioNombre = localStorage.getItem('negocio_nombre') || 'Canchas Sintéticas'
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <header className="bg-green-600 text-white shadow-md sticky top-0 z-10">
-        <div className="max-w-lg mx-auto px-4 py-4 flex items-center gap-3">
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
           {showBack && (
             <button
               onClick={() => navigate(-1)}
-              className="p-1 rounded-lg hover:bg-green-700 transition-colors"
+              className="p-1 rounded-lg hover:bg-green-700 transition-colors shrink-0"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -22,9 +24,19 @@ export default function Layout({ children, title, showBack = true }) {
             </button>
           )}
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <span className="text-2xl">⚽</span>
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt="Logo"
+                className="h-9 w-9 rounded-lg object-contain bg-white/10 p-0.5 shrink-0"
+              />
+            ) : (
+              <span className="text-2xl shrink-0">⚽</span>
+            )}
             <div className="min-w-0">
-              <h1 className="font-bold text-lg leading-tight">{title || 'Canchas Sintéticas'}</h1>
+              <h1 className="font-bold text-lg leading-tight truncate">
+                {title || negocioNombre}
+              </h1>
               {!title && <p className="text-green-100 text-xs">Reservas en línea</p>}
             </div>
           </div>
