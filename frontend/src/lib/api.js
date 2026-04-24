@@ -73,6 +73,7 @@ export const getTodasReservas = (params = {}) =>
 export const aprobarReserva = (id) => api.patch(`/reservas/${id}/aprobar`)
 export const rechazarReserva = (id, motivo) =>
   api.patch(`/reservas/${id}/rechazar`, { motivo })
+export const eliminarReserva = (id) => api.delete(`/reservas/${id}`)
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
 export const loginAdmin = (password) => api.post('/auth/login', { password })

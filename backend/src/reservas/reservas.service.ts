@@ -198,6 +198,15 @@ export class ReservasService {
     return updated;
   }
 
+  async eliminar(id: number) {
+    const reserva = await this.findOne(id);
+    if (reserva.estado !== 'rechazada') {
+      throw new BadRequestException('Solo se pueden eliminar reservas rechazadas');
+    }
+    await this.prisma.reserva.delete({ where: { id } });
+    return { ok: true };
+  }
+
   async canjearPuntos(id: number, userId: number) {
     const reserva = await this.findOne(id);
     if (reserva.estado !== 'pendiente_pago') {

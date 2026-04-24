@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -117,6 +118,13 @@ export class ReservasController {
     @Body() body: RechazarDto,
   ) {
     return this.reservasService.rechazar(id, body.motivo);
+  }
+
+  // ─── Admin: eliminar reserva rechazada ───────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id')
+  eliminar(@Param('id', ParseIntPipe) id: number) {
+    return this.reservasService.eliminar(id);
   }
 
   // ─── Cliente: canjear puntos ─────────────────────────────────────────────

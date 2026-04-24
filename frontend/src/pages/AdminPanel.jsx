@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  getTodasReservas, aprobarReserva, rechazarReserva,
+  getTodasReservas, aprobarReserva, rechazarReserva, eliminarReserva,
   getAllCanchasAdmin, crearCancha, actualizarCancha, toggleCancha,
   getAdminConfig, updateConfig, changeAdminPassword, uploadLogo,
   uploadCanchaFoto, bloquearSlot, getMatrizDisponibilidad,
@@ -43,13 +43,16 @@ function Toast({ notification }) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 const TABS = [
-  { id: 'hoy',        label: 'Hoy',         estado: null,             usaFecha: true  },
-  { id: 'confirmadas',label: 'Confirmadas',  estado: 'confirmada',     usaFecha: true  },
-  { id: 'todas',      label: 'Todas',        estado: null,             usaFecha: false },
-  { id: 'validando',  label: 'Validando',    estado: 'validando',      usaFecha: false },
-  { id: 'pendientes', label: 'Pendientes',   estado: 'pendiente_pago', usaFecha: false },
-  { id: 'rechazadas', label: 'Rechazadas',   estado: 'rechazada',      usaFecha: false },
+  { id: 'hoy',        label: 'Hoy',         estado: null,             usaFecha: true,  esRechazadas: false },
+  { id: 'confirmadas',label: 'Confirmadas',  estado: 'confirmada',     usaFecha: true,  esRechazadas: false },
+  { id: 'todas',      label: 'Todas',        estado: null,             usaFecha: false, esRechazadas: false },
+  { id: 'validando',  label: 'Validando',    estado: 'validando',      usaFecha: false, esRechazadas: false },
+  { id: 'pendientes', label: 'Pendientes',   estado: 'pendiente_pago', usaFecha: false, esRechazadas: false },
+  { id: 'rechazadas', label: 'Rechazadas',   estado: 'rechazada',      usaFecha: false, esRechazadas: true  },
 ]
+
+// Tabs visibles en la vista principal (sin rechazadas)
+const TABS_ACTIVOS = TABS.filter(t => !t.esRechazadas)
 
 function ReservaCard({ reserva, onAprobar, onRechazar, loadingId }) {
   const [open, setOpen] = useState(false)
@@ -221,6 +224,7 @@ function SeccionReservas({ showNotification }) {
   const [reservas, setReservas] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingId, setLoadingId] = useState(null)
+  const [loadingEliminar, setLoadingEliminar] = useState(null)
 
   const getParams = useCallback(() => {
     const tab = TABS.find(t => t.id === activeTab)
@@ -267,6 +271,17 @@ function SeccionReservas({ showNotification }) {
     } catch {
       showNotification('❌ Error al rechazar', 'error')
     } finally { setLoadingId(null) }
+  }
+
+  const handleEliminar = async (id) => {
+    setLoadingEliminar(id)
+    try {
+      await eliminarReserva(id)
+      showNotification('🗑️ Reserva eliminada')
+      cargar()
+    } catch {
+      showNotification('❌ Error al eliminar', 'error')
+    } finally { setLoadingEliminar(null) }
   }
 
   const counts = {
@@ -318,13 +333,10 @@ function SeccionReservas({ showNotification }) {
 
       {/* Tabs */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {TABS.map(tab => (
+        {TABS_ACTIVOS.map(tab => (
           <button
             key={tab.id}
-            onClick={() => {
-              setActiveTab(tab.id)
-              if (tab.id === 'hoy') setSelectedDate(hoy)
-            }}
+            onClick={() => { setActiveTab(tab.id); if (tab.id === 'hoy') setSelectedDate(hoy) }}
             className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
               activeTab === tab.id
                 ? 'bg-green-600 text-white'
@@ -334,6 +346,16 @@ function SeccionReservas({ showNotification }) {
             {tab.label}
           </button>
         ))}
+        <button
+          onClick={() => setActiveTab('rechazadas')}
+          className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ml-auto ${
+            activeTab === 'rechazadas'
+              ? 'bg-red-500 text-white'
+              : 'bg-red-50 text-red-500 border border-red-200 hover:bg-red-100'
+          }`}
+        >
+          🗑️ Rechazadas
+        </button>
       </div>
 
       {/* Lista */}
@@ -350,13 +372,25 @@ function SeccionReservas({ showNotification }) {
       ) : (
         <div className="space-y-3">
           {reservas.map(r => (
-            <ReservaCard
-              key={r.id}
-              reserva={r}
-              onAprobar={handleAprobar}
-              onRechazar={handleRechazar}
-              loadingId={loadingId}
-            />
+            <div key={r.id}>
+              <ReservaCard
+                reserva={r}
+                onAprobar={handleAprobar}
+                onRechazar={handleRechazar}
+                loadingId={loadingId}
+              />
+              {r.estado === 'rechazada' && (
+                <div className="flex justify-end mt-1">
+                  <button
+                    onClick={() => handleEliminar(r.id)}
+                    disabled={loadingEliminar === r.id}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 font-medium transition-colors"
+                  >
+                    {loadingEliminar === r.id ? 'Eliminando...' : '🗑️ Eliminar'}
+                  </button>
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}
