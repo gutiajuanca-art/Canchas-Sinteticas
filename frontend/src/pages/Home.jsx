@@ -208,7 +208,7 @@ export default function Home() {
                 <select value={canchaId} onChange={(e) => setCanchaId(e.target.value)} className="input">
                   {canchas.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.nombre} — S/ {Number(c.precio_por_hora).toFixed(2)}/hr
+                      {c.nombre}
                     </option>
                   ))}
                 </select>
