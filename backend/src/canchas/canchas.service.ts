@@ -146,6 +146,31 @@ export class CanchasService {
     });
   }
 
+  async agregarFoto(id: number, fotoUrl: string) {
+    const cancha = await this.findOne(id);
+    const fotosActuales: string[] = (cancha as any).fotos || [];
+    if (fotosActuales.length >= 3) {
+      throw new Error('Máximo 3 fotos por cancha');
+    }
+    return this.prisma.cancha.update({
+      where: { id },
+      data: { fotos: [...fotosActuales, fotoUrl] },
+    });
+  }
+
+  async eliminarFoto(id: number, index: number) {
+    const cancha = await this.findOne(id);
+    const fotos: string[] = [...((cancha as any).fotos || [])];
+    if (index < 0 || index >= fotos.length) {
+      throw new Error('Índice de foto inválido');
+    }
+    fotos.splice(index, 1);
+    return this.prisma.cancha.update({
+      where: { id },
+      data: { fotos },
+    });
+  }
+
   async bloquearManual(canchaId: number, fecha: string, horaInicio: number, adminId: number) {
     await this.findOne(canchaId);
     const fechaDate = new Date(fecha + 'T00:00:00.000Z');

@@ -54,6 +54,12 @@ export const uploadCanchaFoto = (canchaId, formData) =>
   api.post(`/canchas/${canchaId}/foto`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
+export const agregarFotoCancha = (canchaId, formData) =>
+  api.post(`/canchas/${canchaId}/fotos`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+export const eliminarFotoCancha = (canchaId, index) =>
+  api.delete(`/canchas/${canchaId}/fotos/${index}`)
 
 // ─── Reservas (público) ────────────────────────────────────────────────────
 export const crearReserva = (data) => api.post('/reservas', data)

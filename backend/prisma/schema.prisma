@@ -19,6 +19,7 @@ model Cancha {
   precio_por_hora Decimal   @db.Decimal(10, 2)
   yape_numero     String
   foto_url        String?
+  fotos           String[]  @default([])
   activa          Boolean   @default(true)
   created_at      DateTime  @default(now())
   reservas        Reserva[]

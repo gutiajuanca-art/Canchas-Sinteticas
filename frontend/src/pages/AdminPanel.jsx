@@ -6,6 +6,7 @@ import {
   getAdminConfig, updateConfig, changeAdminPassword, uploadLogo,
   uploadCanchaFoto, bloquearSlot, getMatrizDisponibilidad,
   getUsuarios, getUsuarioPassword, eliminarUsuario,
+  agregarFotoCancha, eliminarFotoCancha,
 } from '../lib/api'
 import { useSocket } from '../hooks/useSocket'
 import { THEMES, applyTheme } from '../themes'
@@ -416,6 +417,7 @@ function SeccionCanchas({ showNotification }) {
   const [saving, setSaving] = useState(false)
   const [fotoFile, setFotoFile] = useState(null)
   const [fotoPreview, setFotoPreview] = useState(null)
+  const [uploadingGaleria, setUploadingGaleria] = useState(null)
 
   const cargar = useCallback(() => {
     setLoading(true)
@@ -628,6 +630,61 @@ function SeccionCanchas({ showNotification }) {
                 >
                   {cancha.activa ? 'Desactivar' : 'Activar'}
                 </button>
+              </div>
+            </div>
+
+            {/* Galería de fotos */}
+            <div className="mt-3 pt-3 border-t border-gray-100">
+              <p className="text-xs text-gray-500 font-medium mb-2">Galería ({(cancha.fotos || []).length}/3)</p>
+              <div className="flex gap-2 flex-wrap">
+                {(cancha.fotos || []).map((url, idx) => (
+                  <div key={idx} className="relative group">
+                    <img src={url} alt={`Foto ${idx + 1}`} className="w-20 h-16 object-cover rounded-lg border" />
+                    <button
+                      onClick={async () => {
+                        try {
+                          await eliminarFotoCancha(cancha.id, idx)
+                          cargar()
+                          showNotification('Foto eliminada')
+                        } catch { showNotification('Error al eliminar foto', 'error') }
+                      }}
+                      className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {(cancha.fotos || []).length < 3 && (
+                  <label className="w-20 h-16 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-green-400 hover:bg-green-50 transition-colors">
+                    <span className="text-xl text-gray-400">+</span>
+                    <span className="text-[10px] text-gray-400">Foto</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploadingGaleria === cancha.id}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0]
+                        if (!f) return
+                        setUploadingGaleria(cancha.id)
+                        try {
+                          const fd = new FormData()
+                          fd.append('foto', f)
+                          await agregarFotoCancha(cancha.id, fd)
+                          cargar()
+                          showNotification('Foto agregada')
+                        } catch (err) {
+                          showNotification(err.response?.data?.message || 'Error al subir foto', 'error')
+                        } finally { setUploadingGaleria(null) }
+                      }}
+                    />
+                  </label>
+                )}
+                {uploadingGaleria === cancha.id && (
+                  <div className="w-20 h-16 border rounded-lg flex items-center justify-center bg-gray-50">
+                    <span className="text-xs text-gray-400">...</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -25,8 +25,19 @@ function ModalInfoCancha({ cancha, onClose }) {
           </button>
         </div>
 
-        {cancha.foto_url && (
-          <img src={cancha.foto_url} alt={cancha.nombre} className="w-full h-40 object-cover rounded-xl mb-4" />
+        {/* Galería de fotos */}
+        {((cancha.fotos && cancha.fotos.length > 0) || cancha.foto_url) && (
+          <div className="flex gap-2 overflow-x-auto mb-4">
+            {(cancha.fotos && cancha.fotos.length > 0
+              ? cancha.fotos
+              : [cancha.foto_url]
+            ).map((url, i) => (
+              <img key={i} src={url} alt={`${cancha.nombre} ${i + 1}`}
+                className="h-40 rounded-xl object-cover flex-shrink-0"
+                style={{ width: cancha.fotos?.length > 1 ? '70%' : '100%' }}
+              />
+            ))}
+          </div>
         )}
 
         <div className="space-y-3">

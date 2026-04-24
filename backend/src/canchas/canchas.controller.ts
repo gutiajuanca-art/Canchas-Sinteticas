@@ -4,6 +4,7 @@ import {
   Post,
   Put,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -206,6 +207,46 @@ export class CanchasController {
     if (!file) throw new BadRequestException('No se recibió ningún archivo');
     const url = `/uploads/${file.filename}`;
     return this.canchasService.subirFoto(id, url);
+  }
+
+  // ─── Admin: agregar foto a galería ──────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/fotos')
+  @UseInterceptors(FileInterceptor('foto', {
+    storage: diskStorage({
+      destination: process.env.UPLOAD_PATH || './uploads',
+      filename: (req, file, cb) => {
+        const ext = extname(file.originalname).toLowerCase();
+        cb(null, `cancha-${req.params.id}-${Date.now()}${ext}`);
+      },
+    }),
+    fileFilter: (req, file, cb) => {
+      const allowed = /jpeg|jpg|png|webp/;
+      const valid =
+        allowed.test(extname(file.originalname).toLowerCase()) &&
+        (allowed.test(file.mimetype) || file.mimetype === 'image/jpeg');
+      if (valid) { cb(null, true); }
+      else { cb(new BadRequestException('Solo se permiten imágenes (jpg, jpeg, png, webp)'), false); }
+    },
+    limits: { fileSize: 5 * 1024 * 1024 },
+  }))
+  async agregarFoto(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No se recibió ningún archivo');
+    const url = `/uploads/${file.filename}`;
+    return this.canchasService.agregarFoto(id, url);
+  }
+
+  // ─── Admin: eliminar foto de galería ────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/fotos/:index')
+  eliminarFoto(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('index', ParseIntPipe) index: number,
+  ) {
+    return this.canchasService.eliminarFoto(id, index);
   }
 
   // ─── Admin: bloquear slot ────────────────────────────────────────────────
