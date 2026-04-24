@@ -1184,11 +1184,11 @@ function SeccionConfig({ showNotification }) {
 const HORAS_MATRIZ = Array.from({ length: 17 }, (_, i) => i + 6) // 6:00..22:00 (fin 23:00)
 
 function celColor(estado) {
-  if (estado === null)           return 'cel-libre'
-  if (estado === 'confirmada')   return 'cel-ocupada'
-  if (estado === 'validando')    return 'cel-validando'
+  if (estado === null)             return 'cel-libre'
+  if (estado === 'confirmada')     return 'cel-confirmada'
+  if (estado === 'validando')      return 'cel-validando'
   if (estado === 'pendiente_pago') return 'cel-pendiente'
-  return 'cel-ocupada'
+  return 'cel-fuera-rango' // fuera_rango u otros estados desconocidos
 }
 
 function horaLabel(h) {
@@ -1275,10 +1275,11 @@ function SeccionDisponibilidad({ showNotification }) {
       {/* Leyenda */}
       <div className="flex flex-wrap gap-3 text-xs">
         {[
-          { cls: 'cel-libre',     label: 'Libre'     },
-          { cls: 'cel-ocupada',   label: 'Confirmada' },
-          { cls: 'cel-validando', label: 'Validando'  },
-          { cls: 'cel-pendiente', label: 'Pendiente'  },
+          { cls: 'cel-libre',       label: 'Libre'      },
+          { cls: 'cel-confirmada',  label: 'Confirmada' },
+          { cls: 'cel-validando',   label: 'Validando'  },
+          { cls: 'cel-pendiente',   label: 'Pendiente'  },
+          { cls: 'cel-fuera-rango', label: 'Sin horario'},
         ].map(({ cls, label }) => (
           <span key={cls} className="flex items-center gap-1.5">
             <span className={`w-4 h-4 rounded inline-block leyenda-${cls}`}></span>
@@ -1335,14 +1336,19 @@ function SeccionDisponibilidad({ showNotification }) {
                       {cancha.slots.map(slot => {
                         const cls = celColor(slot.estado)
                         const isLibre = slot.disponible
+                        const esFuera = slot.estado === 'fuera_rango'
                         return (
                           <td
                             key={slot.hora_inicio}
                             onClick={() => isLibre && handleCelClick(cancha, slot.hora_inicio)}
                             className={`cel ${cls} text-center align-middle`}
-                            title={isLibre ? `Bloquear ${horaLabel(slot.hora_inicio)}` : slot.estado || ''}
+                            title={
+                              esFuera ? 'Fuera de horario'
+                              : isLibre ? `Bloquear ${horaLabel(slot.hora_inicio)}`
+                              : slot.estado || ''
+                            }
                           >
-                            {isLibre ? '✓' : slot.estado === 'validando' ? '~' : '✗'}
+                            {esFuera ? '—' : isLibre ? '✓' : slot.estado === 'validando' ? '~' : slot.estado === 'pendiente_pago' ? '?' : '✗'}
                           </td>
                         )
                       })}
@@ -1362,15 +1368,17 @@ function SeccionDisponibilidad({ showNotification }) {
 
       <style>{`
         .cel { width: 42px; height: 34px; cursor: default; font-size: 12px; font-weight: 600; border: 1px solid #f3f4f6; }
-        .cel-libre    { background: #dcfce7; color: #16a34a; cursor: pointer; }
-        .cel-libre:hover { background: #86efac; }
-        .cel-ocupada  { background: #fee2e2; color: #dc2626; }
-        .cel-validando{ background: #fef9c3; color: #b45309; }
-        .cel-pendiente{ background: #fef3c7; color: #d97706; opacity: 0.8; }
-        .leyenda-cel-libre    { background: #dcfce7; border: 1px solid #86efac; }
-        .leyenda-cel-ocupada  { background: #fee2e2; border: 1px solid #fca5a5; }
-        .leyenda-cel-validando{ background: #fef9c3; border: 1px solid #fde047; }
-        .leyenda-cel-pendiente{ background: #fef3c7; border: 1px solid #fde68a; }
+        .cel-libre         { background: #dcfce7; color: #16a34a; cursor: pointer; }
+        .cel-libre:hover   { background: #86efac; }
+        .cel-confirmada    { background: #fee2e2; color: #dc2626; }
+        .cel-validando     { background: #ffedd5; color: #ea580c; }
+        .cel-pendiente     { background: #fef9c3; color: #ca8a04; }
+        .cel-fuera-rango   { background: #f3f4f6; color: #d1d5db; cursor: not-allowed; }
+        .leyenda-cel-libre        { background: #dcfce7; border: 1px solid #86efac; }
+        .leyenda-cel-confirmada   { background: #fee2e2; border: 1px solid #fca5a5; }
+        .leyenda-cel-validando    { background: #ffedd5; border: 1px solid #fdba74; }
+        .leyenda-cel-pendiente    { background: #fef9c3; border: 1px solid #fde047; }
+        .leyenda-cel-fuera-rango  { background: #f3f4f6; border: 1px solid #e5e7eb; }
       `}</style>
     </div>
   )
