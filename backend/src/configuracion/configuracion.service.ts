@@ -2,21 +2,21 @@ import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcryptjs from 'bcryptjs';
 
-const PUBLIC_KEYS = ['yape_numero', 'yape_nombre', 'negocio_nombre', 'negocio_logo'];
+const PUBLIC_KEYS = [
+  'yape_numero', 'yape_nombre', 'negocio_nombre', 'negocio_logo',
+  'negocio_telefono', 'tema_activo',
+  'precio_diurno', 'precio_nocturno', 'hora_cambio_precio',
+];
 
 @Injectable()
 export class ConfiguracionService {
   constructor(private prisma: PrismaService) {}
 
-  async getPublic(): Promise<Record<string, string>> {
-    const entries = await this.prisma.configuracion.findMany({
+  async getPublic(): Promise<{ clave: string; valor: string }[]> {
+    return this.prisma.configuracion.findMany({
       where: { clave: { in: PUBLIC_KEYS } },
+      select: { clave: true, valor: true },
     });
-    const result: Record<string, string> = {};
-    for (const entry of entries) {
-      result[entry.clave] = entry.valor;
-    }
-    return result;
   }
 
   async getAll(): Promise<{ clave: string; valor: string; descripcion: string | null }[]> {

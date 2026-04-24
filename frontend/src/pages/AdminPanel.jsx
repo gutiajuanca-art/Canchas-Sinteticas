@@ -529,70 +529,76 @@ function SeccionCanchas({ showNotification }) {
         </button>
       </div>
 
-      {/* Formulario crear/editar */}
+      {/* Modal crear/editar cancha */}
       {formOpen && (
-        <div className="bg-white rounded-xl border shadow-sm p-4 space-y-3">
-          <h3 className="font-bold text-gray-900">{editando ? 'Editar Cancha' : 'Nueva Cancha'}</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <label className="label">Nombre *</label>
-              <input className="input" value={form.nombre} onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} placeholder="Ej: Cancha Principal" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setFormOpen(false) }}
+        >
+          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <h3 className="font-bold text-gray-900 text-lg">{editando ? 'Editar Cancha' : 'Nueva Cancha'}</h3>
+              <button
+                onClick={() => setFormOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
-            <div>
-              <label className="label">Precio/hora (S/) *</label>
-              <input className="input" type="number" step="0.01" min="0" value={form.precio_por_hora} onChange={e => setForm(f => ({ ...f, precio_por_hora: e.target.value }))} placeholder="60.00" />
+            <div className="p-5 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="label">Nombre *</label>
+                  <input className="input" value={form.nombre} onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} placeholder="Ej: Cancha Principal" />
+                </div>
+                <div>
+                  <label className="label">Precio/hora (S/) *</label>
+                  <input className="input" type="number" step="0.01" min="0" value={form.precio_por_hora} onChange={e => setForm(f => ({ ...f, precio_por_hora: e.target.value }))} placeholder="60.00" />
+                </div>
+                <div>
+                  <label className="label">Número Yape</label>
+                  <input className="input" value={form.yape_numero} onChange={e => setForm(f => ({ ...f, yape_numero: e.target.value }))} placeholder="999888777" />
+                </div>
+                <div>
+                  <label className="label">Capacidad</label>
+                  <input className="input" value={form.capacidad} onChange={e => setForm(f => ({ ...f, capacidad: e.target.value }))} placeholder="10 jugadores (5 vs 5)" />
+                </div>
+                <div>
+                  <label className="label">Dimensiones</label>
+                  <input className="input" value={form.dimensiones} onChange={e => setForm(f => ({ ...f, dimensiones: e.target.value }))} placeholder="25m x 45m" />
+                </div>
+                <div className="col-span-2">
+                  <label className="label">Deportes (separados por coma)</label>
+                  <input className="input" value={form.deportes} onChange={e => setForm(f => ({ ...f, deportes: e.target.value }))} placeholder="Fútbol, Voley, Básket" />
+                </div>
+                <div>
+                  <label className="label">Tipo de Césped</label>
+                  <input className="input" value={form.tipo_cesped} onChange={e => setForm(f => ({ ...f, tipo_cesped: e.target.value }))} placeholder="Sintético 3ra generación" />
+                </div>
+                <div className="col-span-2">
+                  <label className="label">Descripción</label>
+                  <textarea className="input" rows={2} value={form.descripcion} onChange={e => setForm(f => ({ ...f, descripcion: e.target.value }))} placeholder="Grass sintético de alta calidad..." />
+                </div>
+                <div className="col-span-2">
+                  <label className="label">Foto de la cancha (opcional, máx. 5 MB)</label>
+                  {fotoPreview && (
+                    <img src={fotoPreview} alt="Preview" className="w-full h-36 object-cover rounded-xl border mb-2" />
+                  )}
+                  <input type="file" accept="image/*" className="input text-sm py-1.5" onChange={handleFotoChange} />
+                  {fotoFile && <p className="text-xs text-gray-500 mt-1">Archivo: {fotoFile.name}</p>}
+                </div>
+              </div>
             </div>
-            <div>
-              <label className="label">Número Yape</label>
-              <input className="input" value={form.yape_numero} onChange={e => setForm(f => ({ ...f, yape_numero: e.target.value }))} placeholder="999888777" />
+            <div className="flex gap-2 px-5 pb-5">
+              <button onClick={handleGuardar} disabled={saving} className="btn-primary py-2 flex-1">
+                {saving ? 'Guardando...' : editando ? 'Guardar cambios' : 'Crear Cancha'}
+              </button>
+              <button onClick={() => setFormOpen(false)} className="btn-secondary py-2">
+                Cancelar
+              </button>
             </div>
-            <div>
-              <label className="label">Capacidad</label>
-              <input className="input" value={form.capacidad} onChange={e => setForm(f => ({ ...f, capacidad: e.target.value }))} placeholder="10 jugadores (5 vs 5)" />
-            </div>
-            <div>
-              <label className="label">Dimensiones</label>
-              <input className="input" value={form.dimensiones} onChange={e => setForm(f => ({ ...f, dimensiones: e.target.value }))} placeholder="25m x 45m" />
-            </div>
-            <div className="col-span-2">
-              <label className="label">Deportes (separados por coma)</label>
-              <input className="input" value={form.deportes} onChange={e => setForm(f => ({ ...f, deportes: e.target.value }))} placeholder="Fútbol, Voley, Básket" />
-            </div>
-            <div>
-              <label className="label">Tipo de Césped</label>
-              <input className="input" value={form.tipo_cesped} onChange={e => setForm(f => ({ ...f, tipo_cesped: e.target.value }))} placeholder="Sintético 3ra generación" />
-            </div>
-            <div className="col-span-2">
-              <label className="label">Descripción</label>
-              <textarea className="input" rows={2} value={form.descripcion} onChange={e => setForm(f => ({ ...f, descripcion: e.target.value }))} placeholder="Grass sintético de alta calidad..." />
-            </div>
-            <div className="col-span-2">
-              <label className="label">Foto de la cancha (opcional, máx. 5 MB)</label>
-              {fotoPreview && (
-                <img
-                  src={fotoPreview}
-                  alt="Preview"
-                  className="w-full h-36 object-cover rounded-xl border mb-2"
-                />
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="input text-sm py-1.5"
-                onChange={handleFotoChange}
-              />
-              {fotoFile && (
-                <p className="text-xs text-gray-500 mt-1">Archivo: {fotoFile.name}</p>
-              )}
-            </div>
-          </div>
-          <div className="flex gap-2 pt-1">
-            <button onClick={handleGuardar} disabled={saving} className="btn-primary py-2">
-              {saving ? 'Guardando...' : editando ? 'Actualizar' : 'Crear Cancha'}
-            </button>
-            <button onClick={() => setFormOpen(false)} className="btn-secondary py-2">
-              Cancelar
-            </button>
           </div>
         </div>
       )}

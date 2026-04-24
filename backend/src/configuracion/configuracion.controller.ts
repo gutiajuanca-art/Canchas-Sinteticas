@@ -63,7 +63,7 @@ const logoUploadConfig = {
 export class ConfiguracionController {
   constructor(private configuracionService: ConfiguracionService) {}
 
-  // Público: yape_numero, yape_nombre, negocio_nombre, negocio_logo
+  // Público: info negocio, precios, tema
   @Get('public')
   getPublic() {
     return this.configuracionService.getPublic();
