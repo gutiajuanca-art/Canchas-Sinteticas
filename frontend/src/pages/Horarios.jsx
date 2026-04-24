@@ -93,6 +93,7 @@ function SlotTile({ slot, selected, onToggle, index }) {
   const desde = formatHora(slot.hora_inicio)
   const hasta = formatHora(slot.hora_fin)
   const ampm  = slot.hora_fin >= 12 ? 'PM' : 'AM'
+  const precio = slot.precio ? Number(slot.precio) : null
 
   if (!slot.disponible) {
     return (
@@ -119,9 +120,22 @@ function SlotTile({ slot, selected, onToggle, index }) {
       <span className="text-lg mb-0.5">{selected ? '✅' : '🟢'}</span>
       <p className={`text-xs font-bold leading-tight ${selected ? 'text-white' : 'text-green-800'}`}>{desde}</p>
       <p className={`text-xs leading-tight ${selected ? 'text-green-100' : 'text-green-700'}`}>{hasta} {ampm}</p>
-      <p className={`text-[10px] mt-1 font-semibold uppercase tracking-wide ${selected ? 'text-green-100' : 'text-green-600'}`}>
-        {selected ? 'Seleccionado' : 'Libre'}
-      </p>
+      {slot.tarifa_label ? (
+        <span className={`text-[9px] mt-1 px-1.5 py-0.5 rounded-full font-semibold uppercase tracking-wide ${
+          selected ? 'bg-white/20 text-white' : 'bg-green-700 text-white'
+        }`}>
+          {slot.tarifa_label}
+        </span>
+      ) : (
+        <p className={`text-[10px] mt-1 font-semibold uppercase tracking-wide ${selected ? 'text-green-100' : 'text-green-600'}`}>
+          {selected ? 'Selec.' : 'Libre'}
+        </p>
+      )}
+      {precio !== null && (
+        <p className={`text-[10px] font-bold mt-0.5 ${selected ? 'text-green-200' : 'text-green-700'}`}>
+          S/ {precio.toFixed(2)}
+        </p>
+      )}
     </button>
   )
 }
@@ -200,7 +214,12 @@ export default function Horarios() {
 
   const disponibles = data?.slots?.filter(s => s.disponible).length || 0
   const ocupados    = (data?.slots?.length || 0) - disponibles
-  const precioTotal = selectedHoras.size * Number(data?.cancha?.precio_por_hora || 0)
+  const precioTotal = data?.slots
+    ? [...selectedHoras].reduce((sum, hora) => {
+        const slot = data.slots.find(s => s.hora_inicio === hora)
+        return sum + (slot ? Number(slot.precio ?? data.cancha?.precio_por_hora ?? 0) : 0)
+      }, 0)
+    : 0
 
   return (
     <Layout title="Horarios Disponibles">
@@ -222,10 +241,19 @@ export default function Horarios() {
             <p className="text-sm text-gray-500 capitalize">{fechaLabel}</p>
           </div>
           <div className="text-right">
-            <p className="text-green-600 font-bold text-lg">
-              S/ {Number(data?.cancha?.precio_por_hora).toFixed(2)}
-            </p>
-            <p className="text-xs text-gray-400">por hora</p>
+            {data?.slots && (() => {
+              const precios = [...new Set(data.slots.map(s => Number(s.precio ?? data.cancha?.precio_por_hora ?? 0)))]
+              const min = Math.min(...precios)
+              const max = Math.max(...precios)
+              return (
+                <>
+                  <p className="text-green-600 font-bold text-lg">
+                    {min === max ? `S/ ${min.toFixed(2)}` : `S/ ${min.toFixed(2)}–${max.toFixed(2)}`}
+                  </p>
+                  <p className="text-xs text-gray-400">por hora</p>
+                </>
+              )
+            })()}
           </div>
         </div>
       </div>

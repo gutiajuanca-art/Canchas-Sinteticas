@@ -9,22 +9,38 @@ datasource db {
 }
 
 model Cancha {
-  id              Int       @id @default(autoincrement())
+  id              Int              @id @default(autoincrement())
   nombre          String
   descripcion     String?
   tipo_cesped     String?
   capacidad       String?
   deportes        String?
   dimensiones     String?
-  precio_por_hora Decimal   @db.Decimal(10, 2)
+  precio_por_hora Decimal          @db.Decimal(10, 2)
   yape_numero     String
   foto_url        String?
-  fotos           String[]  @default([])
-  activa          Boolean   @default(true)
-  created_at      DateTime  @default(now())
+  fotos           String[]         @default([])
+  activa          Boolean          @default(true)
+  hora_inicio     Int              @default(6)
+  hora_fin        Int              @default(23)
+  created_at      DateTime         @default(now())
   reservas        Reserva[]
+  tarifas         TarifaHoraria[]
 
   @@map("canchas")
+}
+
+model TarifaHoraria {
+  id          Int      @id @default(autoincrement())
+  canchaId    Int
+  hora_inicio Int
+  hora_fin    Int
+  precio      Decimal  @db.Decimal(10, 2)
+  label       String?
+  activa      Boolean  @default(true)
+  cancha      Cancha   @relation(fields: [canchaId], references: [id], onDelete: Cascade)
+
+  @@map("tarifas_horarias")
 }
 
 model User {

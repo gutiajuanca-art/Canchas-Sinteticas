@@ -28,6 +28,7 @@ export default function Reserva() {
   })()
 
   const [cancha, setCancha] = useState(null)
+  const [slots, setSlots] = useState([])
   const [config, setConfig] = useState({})
   const [nombre, setNombre] = useState(clienteUser?.nombre || '')
   const [telefono, setTelefono] = useState(clienteUser?.celular || '')
@@ -52,6 +53,7 @@ export default function Reserva() {
     Promise.all([getDisponibilidad(canchaId, fecha), getPublicConfig()])
       .then(([resCancha, resConfig]) => {
         setCancha(resCancha.data.cancha)
+        setSlots(resCancha.data.slots || [])
         const configMap = {}
         ;(resConfig.data || []).forEach(e => { configMap[e.clave] = e.valor })
         setConfig(configMap)
@@ -67,6 +69,9 @@ export default function Reserva() {
     : ''
 
   const getPrecioHora = (h) => {
+    // Use slot-specific price if available (from tarifas), otherwise fall back to config-based pricing
+    const slot = slots.find(s => s.hora_inicio === h)
+    if (slot?.precio !== undefined) return Number(slot.precio)
     const cambioPrecio = Number(config.hora_cambio_precio || 18)
     if (h < cambioPrecio) return Number(config.precio_diurno || cancha?.precio_por_hora || 0)
     return Number(config.precio_nocturno || cancha?.precio_por_hora || 0)

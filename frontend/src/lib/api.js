@@ -60,6 +60,11 @@ export const agregarFotoCancha = (canchaId, formData) =>
   })
 export const eliminarFotoCancha = (canchaId, index) =>
   api.delete(`/canchas/${canchaId}/fotos/${index}`)
+export const crearTarifa = (canchaId, data) => api.post(`/canchas/${canchaId}/tarifas`, data)
+export const actualizarTarifa = (canchaId, tarifaId, data) =>
+  api.patch(`/canchas/${canchaId}/tarifas/${tarifaId}`, data)
+export const eliminarTarifa = (canchaId, tarifaId) =>
+  api.delete(`/canchas/${canchaId}/tarifas/${tarifaId}`)
 
 // ─── Reservas (público) ────────────────────────────────────────────────────
 export const crearReserva = (data) => api.post('/reservas', data)

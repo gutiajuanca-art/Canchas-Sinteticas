@@ -7,6 +7,7 @@ import {
   uploadCanchaFoto, bloquearSlot, getMatrizDisponibilidad,
   getUsuarios, getUsuarioPassword, eliminarUsuario,
   agregarFotoCancha, eliminarFotoCancha,
+  crearTarifa, actualizarTarifa, eliminarTarifa,
 } from '../lib/api'
 import { useSocket } from '../hooks/useSocket'
 import { THEMES, applyTheme } from '../themes'
@@ -406,7 +407,10 @@ function SeccionReservas({ showNotification }) {
 const CANCHA_EMPTY = {
   nombre: '', descripcion: '', tipo_cesped: '', capacidad: '', deportes: '',
   dimensiones: '', precio_por_hora: '', yape_numero: '', foto_url: '',
+  hora_inicio: 6, hora_fin: 23,
 }
+
+const HORA_OPTIONS = Array.from({ length: 25 }, (_, i) => i) // 0-24
 
 function SeccionCanchas({ showNotification }) {
   const [canchas, setCanchas] = useState([])
@@ -414,6 +418,9 @@ function SeccionCanchas({ showNotification }) {
   const [formOpen, setFormOpen] = useState(false)
   const [editando, setEditando] = useState(null) // null = crear, id = editar
   const [form, setForm] = useState(CANCHA_EMPTY)
+  const [tarifas, setTarifas] = useState([])
+  const [tarifaForm, setTarifaForm] = useState({ hora_inicio: 6, hora_fin: 18, precio: '', label: '' })
+  const [savingTarifa, setSavingTarifa] = useState(false)
   const [saving, setSaving] = useState(false)
   const [fotoFile, setFotoFile] = useState(null)
   const [fotoPreview, setFotoPreview] = useState(null)
@@ -432,6 +439,8 @@ function SeccionCanchas({ showNotification }) {
   const abrirCrear = () => {
     setEditando(null)
     setForm(CANCHA_EMPTY)
+    setTarifas([])
+    setTarifaForm({ hora_inicio: 6, hora_fin: 18, precio: '', label: '' })
     setFotoFile(null)
     setFotoPreview(null)
     setFormOpen(true)
@@ -449,7 +458,11 @@ function SeccionCanchas({ showNotification }) {
       precio_por_hora:String(cancha.precio_por_hora || ''),
       yape_numero:    cancha.yape_numero    || '',
       foto_url:       cancha.foto_url       || '',
+      hora_inicio:    cancha.hora_inicio    ?? 6,
+      hora_fin:       cancha.hora_fin       ?? 23,
     })
+    setTarifas(cancha.tarifas || [])
+    setTarifaForm({ hora_inicio: 6, hora_fin: 18, precio: '', label: '' })
     setFotoFile(null)
     setFotoPreview(cancha.foto_url || null)
     setFormOpen(true)
@@ -482,11 +495,17 @@ function SeccionCanchas({ showNotification }) {
       showNotification('❌ Nombre y precio son requeridos', 'error')
       return
     }
+    if (Number(form.hora_inicio) >= Number(form.hora_fin)) {
+      showNotification('❌ La hora de apertura debe ser menor que la de cierre', 'error')
+      return
+    }
     setSaving(true)
     try {
       const data = {
         ...form,
         precio_por_hora: parseFloat(form.precio_por_hora),
+        hora_inicio: Number(form.hora_inicio),
+        hora_fin: Number(form.hora_fin),
       }
       let canchaId = editando
       if (editando) {
@@ -495,7 +514,6 @@ function SeccionCanchas({ showNotification }) {
         const res = await crearCancha(data)
         canchaId = res.data.id
       }
-      // Si hay foto nueva, subirla
       if (fotoFile && canchaId) {
         const fd = new FormData()
         fd.append('foto', fotoFile)
@@ -510,6 +528,52 @@ function SeccionCanchas({ showNotification }) {
       showNotification(`❌ ${err.response?.data?.message || 'Error al guardar'}`, 'error')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleAgregarTarifa = async (canchaId) => {
+    if (!tarifaForm.precio) {
+      showNotification('❌ El precio es requerido', 'error')
+      return
+    }
+    if (Number(tarifaForm.hora_inicio) >= Number(tarifaForm.hora_fin)) {
+      showNotification('❌ Hora inicio debe ser menor que hora fin', 'error')
+      return
+    }
+    setSavingTarifa(true)
+    try {
+      const res = await crearTarifa(canchaId, {
+        hora_inicio: Number(tarifaForm.hora_inicio),
+        hora_fin: Number(tarifaForm.hora_fin),
+        precio: parseFloat(tarifaForm.precio),
+        label: tarifaForm.label || undefined,
+      })
+      setTarifas(t => [...t, res.data])
+      setTarifaForm({ hora_inicio: 6, hora_fin: 18, precio: '', label: '' })
+      showNotification('✅ Tarifa agregada')
+    } catch (err) {
+      showNotification(`❌ ${err.response?.data?.message || 'Error al guardar tarifa'}`, 'error')
+    } finally {
+      setSavingTarifa(false)
+    }
+  }
+
+  const handleEliminarTarifa = async (canchaId, tarifaId) => {
+    try {
+      await eliminarTarifa(canchaId, tarifaId)
+      setTarifas(t => t.filter(x => x.id !== tarifaId))
+      showNotification('Tarifa eliminada')
+    } catch {
+      showNotification('Error al eliminar tarifa', 'error')
+    }
+  }
+
+  const handleToggleTarifa = async (canchaId, tarifa) => {
+    try {
+      const res = await actualizarTarifa(canchaId, tarifa.id, { activa: !tarifa.activa })
+      setTarifas(t => t.map(x => x.id === tarifa.id ? res.data : x))
+    } catch {
+      showNotification('Error al cambiar estado', 'error')
     }
   }
 
@@ -581,6 +645,22 @@ function SeccionCanchas({ showNotification }) {
                   <label className="label">Descripción</label>
                   <textarea className="input" rows={2} value={form.descripcion} onChange={e => setForm(f => ({ ...f, descripcion: e.target.value }))} placeholder="Grass sintético de alta calidad..." />
                 </div>
+                <div>
+                  <label className="label">Hora apertura</label>
+                  <select className="input" value={form.hora_inicio} onChange={e => setForm(f => ({ ...f, hora_inicio: Number(e.target.value) }))}>
+                    {HORA_OPTIONS.slice(0, 24).map(h => (
+                      <option key={h} value={h}>{h === 0 ? '12:00 AM' : h < 12 ? `${h}:00 AM` : h === 12 ? '12:00 PM' : `${h - 12}:00 PM`}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Hora cierre</label>
+                  <select className="input" value={form.hora_fin} onChange={e => setForm(f => ({ ...f, hora_fin: Number(e.target.value) }))}>
+                    {HORA_OPTIONS.slice(1).map(h => (
+                      <option key={h} value={h}>{h === 12 ? '12:00 PM' : h < 12 ? `${h}:00 AM` : h === 24 ? '12:00 AM (sig)' : `${h - 12}:00 PM`}</option>
+                    ))}
+                  </select>
+                </div>
                 <div className="col-span-2">
                   <label className="label">Foto de la cancha (opcional, máx. 5 MB)</label>
                   {fotoPreview && (
@@ -588,6 +668,77 @@ function SeccionCanchas({ showNotification }) {
                   )}
                   <input type="file" accept="image/*" className="input text-sm py-1.5" onChange={handleFotoChange} />
                   {fotoFile && <p className="text-xs text-gray-500 mt-1">Archivo: {fotoFile.name}</p>}
+                </div>
+              </div>
+
+              {/* ── Tarifas horarias ── */}
+              <div className="border-t border-gray-100 pt-4">
+                <p className="text-xs font-bold text-gray-600 uppercase tracking-wide mb-3">Tarifas por horario</p>
+                {tarifas.length > 0 && (
+                  <div className="space-y-2 mb-3">
+                    {tarifas.map(t => (
+                      <div key={t.id} className={`flex items-center gap-2 p-2 rounded-lg border text-sm ${t.activa ? 'bg-gray-50' : 'bg-gray-100 opacity-60'}`}>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-semibold text-gray-800">
+                            {t.hora_inicio}:00 – {t.hora_fin}:00
+                          </span>
+                          <span className="ml-2 text-green-700 font-bold">S/ {Number(t.precio).toFixed(2)}</span>
+                          {t.label && <span className="ml-2 text-xs text-gray-500 bg-gray-200 px-1.5 py-0.5 rounded">{t.label}</span>}
+                        </div>
+                        {editando && (
+                          <button
+                            onClick={() => handleToggleTarifa(editando, t)}
+                            className={`text-xs px-2 py-1 rounded font-medium ${t.activa ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'}`}
+                          >
+                            {t.activa ? 'Pausar' : 'Activar'}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => editando ? handleEliminarTarifa(editando, t.id) : setTarifas(ts => ts.filter(x => x.id !== t.id))}
+                          className="text-xs px-2 py-1 rounded bg-red-100 text-red-700 font-medium"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
+                  <p className="text-xs font-medium text-blue-700">+ Agregar tarifa</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label text-xs">Hora inicio</label>
+                      <select className="input text-sm py-1.5" value={tarifaForm.hora_inicio} onChange={e => setTarifaForm(f => ({ ...f, hora_inicio: Number(e.target.value) }))}>
+                        {HORA_OPTIONS.slice(0, 24).map(h => <option key={h} value={h}>{h}:00</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label text-xs">Hora fin</label>
+                      <select className="input text-sm py-1.5" value={tarifaForm.hora_fin} onChange={e => setTarifaForm(f => ({ ...f, hora_fin: Number(e.target.value) }))}>
+                        {HORA_OPTIONS.slice(1).map(h => <option key={h} value={h}>{h}:00</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label text-xs">Precio (S/)</label>
+                      <input className="input text-sm py-1.5" type="number" step="0.01" min="0" value={tarifaForm.precio} onChange={e => setTarifaForm(f => ({ ...f, precio: e.target.value }))} placeholder="40.00" />
+                    </div>
+                    <div>
+                      <label className="label text-xs">Etiqueta</label>
+                      <input className="input text-sm py-1.5" value={tarifaForm.label} onChange={e => setTarifaForm(f => ({ ...f, label: e.target.value }))} placeholder="Diurno / Nocturno" />
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => editando ? handleAgregarTarifa(editando) : (() => {
+                      if (!tarifaForm.precio) return showNotification('❌ Precio requerido', 'error')
+                      if (Number(tarifaForm.hora_inicio) >= Number(tarifaForm.hora_fin)) return showNotification('❌ Hora inicio debe ser menor', 'error')
+                      setTarifas(ts => [...ts, { id: Date.now(), ...tarifaForm, precio: tarifaForm.precio, activa: true }])
+                      setTarifaForm({ hora_inicio: 6, hora_fin: 18, precio: '', label: '' })
+                    })()}
+                    disabled={savingTarifa}
+                    className="w-full text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 rounded-lg transition-colors"
+                  >
+                    {savingTarifa ? 'Agregando...' : '+ Agregar tarifa'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -616,6 +767,7 @@ function SeccionCanchas({ showNotification }) {
                   </span>
                 </div>
                 <p className="text-sm text-green-700 font-semibold mt-0.5">S/ {Number(cancha.precio_por_hora).toFixed(2)}/hr</p>
+                <p className="text-xs text-gray-500">🕐 {cancha.hora_inicio ?? 6}:00 – {cancha.hora_fin ?? 23}:00</p>
                 {cancha.capacidad && <p className="text-xs text-gray-500">👥 {cancha.capacidad}</p>}
                 {cancha.deportes && <p className="text-xs text-gray-500">🏅 {cancha.deportes}</p>}
               </div>

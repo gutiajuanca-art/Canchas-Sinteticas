@@ -24,6 +24,9 @@ import {
   IsNumber,
   IsOptional,
   IsNotEmpty,
+  IsBoolean,
+  Min,
+  Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -63,6 +66,18 @@ class CrearCanchaDto {
   @IsOptional()
   @IsString()
   foto_url?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0) @Max(23)
+  hora_inicio?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1) @Max(24)
+  hora_fin?: number;
 }
 
 class ActualizarCanchaDto {
@@ -102,6 +117,18 @@ class ActualizarCanchaDto {
   @IsOptional()
   @IsString()
   foto_url?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0) @Max(23)
+  hora_inicio?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1) @Max(24)
+  hora_fin?: number;
 }
 
 class BloquearDto {
@@ -110,6 +137,53 @@ class BloquearDto {
 
   @IsString()
   fecha: string;
+}
+
+class CrearTarifaDto {
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0) @Max(23)
+  hora_inicio: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1) @Max(24)
+  hora_fin: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  precio: number;
+
+  @IsOptional()
+  @IsString()
+  label?: string;
+}
+
+class ActualizarTarifaDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0) @Max(23)
+  hora_inicio?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1) @Max(24)
+  hora_fin?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  precio?: number;
+
+  @IsOptional()
+  @IsString()
+  label?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  activa?: boolean;
 }
 
 @Controller('canchas')
@@ -257,5 +331,42 @@ export class CanchasController {
     @Body() body: BloquearDto,
   ) {
     return this.canchasService.bloquearManual(id, body.fecha, body.hora_inicio, 1);
+  }
+
+  // ─── Público: listar tarifas ─────────────────────────────────────────────
+  @Get(':id/tarifas')
+  listarTarifas(@Param('id', ParseIntPipe) id: number) {
+    return this.canchasService.listarTarifas(id);
+  }
+
+  // ─── Admin: crear tarifa ─────────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/tarifas')
+  crearTarifa(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: CrearTarifaDto,
+  ) {
+    return this.canchasService.crearTarifa(id, body);
+  }
+
+  // ─── Admin: actualizar tarifa ────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/tarifas/:tarifaId')
+  actualizarTarifa(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('tarifaId', ParseIntPipe) tarifaId: number,
+    @Body() body: ActualizarTarifaDto,
+  ) {
+    return this.canchasService.actualizarTarifa(id, tarifaId, body);
+  }
+
+  // ─── Admin: eliminar tarifa ──────────────────────────────────────────────
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/tarifas/:tarifaId')
+  eliminarTarifa(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('tarifaId', ParseIntPipe) tarifaId: number,
+  ) {
+    return this.canchasService.eliminarTarifa(id, tarifaId);
   }
 }
