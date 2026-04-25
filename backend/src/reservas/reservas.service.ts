@@ -29,32 +29,48 @@ export class ReservasService {
   }
 
   async crear(dto: CrearReservaDto) {
-    const { cancha_id, fecha, hora_inicio } = dto;
-    const hora_fin = hora_inicio + 1;
+    const { cancha_id, fecha, slots } = dto;
     const fechaDate = new Date(fecha + 'T00:00:00.000Z');
 
     const cancha = await this.prisma.cancha.findUnique({ where: { id: cancha_id } });
     if (!cancha) throw new NotFoundException('Cancha no encontrada');
     if (!cancha.activa) throw new BadRequestException('Cancha no disponible');
+    if (!slots || slots.length === 0) throw new BadRequestException('Debes seleccionar al menos un horario');
 
-    // Anti-doble-reserva
-    const conflicto = await this.prisma.reserva.findFirst({
-      where: {
-        cancha_id,
-        fecha: fechaDate,
-        estado: { in: ['confirmada', 'validando'] },
-        AND: [
-          { hora_inicio: { lt: hora_fin } },
-          { hora_fin: { gt: hora_inicio } },
-        ],
-      },
-    });
+    const slotsOrdenados = [...slots].sort((a, b) => a.hora_inicio - b.hora_inicio);
 
-    if (conflicto) {
-      throw new ConflictException(
-        `El horario ${hora_inicio}:00 - ${hora_fin}:00 ya está reservado`,
-      );
+    // Verificar conflictos por cada slot individualmente
+    for (const slot of slotsOrdenados) {
+      const hora_fin = slot.hora_inicio + 1;
+      const conflicto = await this.prisma.reserva.findFirst({
+        where: {
+          cancha_id,
+          fecha: fechaDate,
+          estado: { in: ['confirmada', 'validando'] },
+          AND: [
+            { hora_inicio: { lt: hora_fin } },
+            { hora_fin: { gt: slot.hora_inicio } },
+          ],
+        },
+      });
+      if (conflicto) {
+        throw new ConflictException(
+          `El horario ${slot.hora_inicio}:00 - ${hora_fin}:00 ya está reservado`,
+        );
+      }
     }
+
+    // Calcular precio por slot
+    const slotsConPrecio = await Promise.all(
+      slotsOrdenados.map(async (slot) => {
+        const precio = await this.getPrecioHora(slot.hora_inicio, Number(cancha.precio_por_hora));
+        return { hora_inicio: slot.hora_inicio, hora_fin: slot.hora_inicio + 1, precio };
+      }),
+    );
+
+    const montoTotal = slotsConPrecio.reduce((sum, s) => sum + s.precio, 0);
+    const hora_inicio = slotsOrdenados[0].hora_inicio;
+    const hora_fin = slotsOrdenados[slotsOrdenados.length - 1].hora_inicio + 1;
 
     const reserva = await this.prisma.reserva.create({
       data: {
@@ -65,7 +81,8 @@ export class ReservasService {
         hora_inicio,
         hora_fin,
         estado: 'pendiente_pago',
-        monto: await this.getPrecioHora(hora_inicio, Number(cancha.precio_por_hora)),
+        monto: montoTotal,
+        slots: slotsConPrecio,
         ...(dto.user_id ? { user_id: dto.user_id } : {}),
       },
       include: { cancha: true },

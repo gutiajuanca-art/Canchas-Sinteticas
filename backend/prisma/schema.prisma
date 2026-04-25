@@ -82,6 +82,7 @@ model Reserva {
   hora_fin        Int
   estado          EstadoReserva @default(pendiente_pago)
   monto           Decimal       @db.Decimal(10, 2)
+  slots           Json?
   comprobante_url String?
   notas           String?
   created_at      DateTime      @default(now())

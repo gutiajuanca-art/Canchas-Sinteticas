@@ -91,22 +91,16 @@ export default function Reserva() {
     setLoading(true)
     setError('')
     try {
-      let primera = null
-      let total = 0
-      for (const h of horas) {
-        const res = await crearReserva({
-          cancha_id: Number(canchaId),
-          cliente_nombre: nombre.trim(),
-          telefono: telefono.trim(),
-          fecha,
-          hora_inicio: h,
-          ...(clienteUser?.id ? { user_id: clienteUser.id } : {}),
-        })
-        if (!primera) primera = res.data
-        total += Number(res.data.monto)
-      }
-      setReservaCreada(primera)
-      setMontoTotal(total)
+      const res = await crearReserva({
+        cancha_id: Number(canchaId),
+        cliente_nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        fecha,
+        slots: horas.map(h => ({ hora_inicio: h })),
+        ...(clienteUser?.id ? { user_id: clienteUser.id } : {}),
+      })
+      setReservaCreada(res.data)
+      setMontoTotal(Number(res.data.monto))
       setStep('pago')
     } catch (err) {
       const msg = err.response?.data?.message || 'Error al crear la reserva'
@@ -311,7 +305,9 @@ export default function Reserva() {
                   cancha_id: Number(canchaId),
                   cliente_nombre: nombre.trim() || clienteUser.nombre,
                   telefono: telefono.trim() || clienteUser.celular,
-                  fecha, hora_inicio: horas[0], user_id: clienteUser.id,
+                  fecha,
+                  slots: [{ hora_inicio: horas[0] }],
+                  user_id: clienteUser.id,
                 })
                 await canjearPuntos(resReserva.data.id)
                 setReservaCreada({ ...resReserva.data, monto: 0 })

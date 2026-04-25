@@ -68,6 +68,10 @@ function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) 
     .toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })
   const canAccion = ['validando', 'pendiente_pago'].includes(reserva.estado)
   const esEfectivo = reserva.notas?.includes('Pago en efectivo')
+  const slots = Array.isArray(reserva.slots) && reserva.slots.length > 0 ? reserva.slots : null
+  const horariosLabel = slots
+    ? slots.map(s => `${formatHora(s.hora_inicio)}–${formatHora(s.hora_fin)}`).join(' | ')
+    : `${formatHora(reserva.hora_inicio)}–${formatHora(reserva.hora_fin)}`
 
   return (
     <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
@@ -90,7 +94,10 @@ function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) 
             )}
           </div>
           <p className="text-xs text-gray-500 mt-0.5">
-            {reserva.cancha?.nombre} · {fecha} · {formatHora(reserva.hora_inicio)}–{formatHora(reserva.hora_fin)}
+            {reserva.cancha?.nombre} · {fecha}
+            {slots
+              ? ` · ${slots.length} hora${slots.length > 1 ? 's' : ''} (${formatHora(reserva.hora_inicio)}–${formatHora(reserva.hora_fin)})`
+              : ` · ${formatHora(reserva.hora_inicio)}–${formatHora(reserva.hora_fin)}`}
           </p>
         </div>
         {/* Monto + chevron */}
@@ -128,12 +135,22 @@ function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) 
               <p className="text-gray-400 text-xs">Fecha</p>
               <p className="font-medium capitalize">{fecha}</p>
             </div>
-            <div>
-              <p className="text-gray-400 text-xs">Horario</p>
-              <p className="font-medium">{formatHora(reserva.hora_inicio)} – {formatHora(reserva.hora_fin)}</p>
+            <div className={slots && slots.length > 1 ? 'col-span-2' : ''}>
+              <p className="text-gray-400 text-xs">Horario{slots && slots.length > 1 ? 's' : ''}</p>
+              {slots && slots.length > 1 ? (
+                <div className="flex flex-wrap gap-1 mt-0.5">
+                  {slots.map((s, i) => (
+                    <span key={i} className="text-xs bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 font-medium text-blue-800">
+                      {formatHora(s.hora_inicio)}–{formatHora(s.hora_fin)} · S/{Number(s.precio).toFixed(0)}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="font-medium">{formatHora(reserva.hora_inicio)} – {formatHora(reserva.hora_fin)}</p>
+              )}
             </div>
             <div>
-              <p className="text-gray-400 text-xs">Monto</p>
+              <p className="text-gray-400 text-xs">Total</p>
               <p className="font-bold text-green-700">S/ {Number(reserva.monto).toFixed(2)}</p>
             </div>
           </div>

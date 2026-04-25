@@ -1,4 +1,15 @@
-import { IsString, IsInt, IsDateString, Min, Max, IsOptional } from 'class-validator';
+import {
+  IsString, IsInt, IsDateString, Min, Max, IsOptional,
+  IsArray, ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class SlotDto {
+  @IsInt()
+  @Min(6)
+  @Max(22)
+  hora_inicio: number;
+}
 
 export class CrearReservaDto {
   @IsInt()
@@ -13,10 +24,10 @@ export class CrearReservaDto {
   @IsDateString()
   fecha: string;
 
-  @IsInt()
-  @Min(6)
-  @Max(22)
-  hora_inicio: number;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SlotDto)
+  slots: SlotDto[];
 
   @IsOptional()
   @IsInt()
