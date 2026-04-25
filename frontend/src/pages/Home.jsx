@@ -123,7 +123,7 @@ function CanchaCard({ cancha }) {
 export default function Home() {
   const navigate = useNavigate()
   const [canchas, setCanchas] = useState([])
-  const [canchaId, setCanchaId] = useState('')
+  const [canchaId, setCanchaId] = useState(() => localStorage.getItem('canchaId') || '')
   const [fecha, setFecha] = useState(hoy)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -133,7 +133,13 @@ export default function Home() {
     Promise.all([getCanchas(), getPublicConfig()])
       .then(([resCanchas, resConfig]) => {
         setCanchas(resCanchas.data)
-        if (resCanchas.data.length > 0) setCanchaId(String(resCanchas.data[0].id))
+        if (resCanchas.data.length > 0) {
+          const saved = localStorage.getItem('canchaId')
+          const isValid = resCanchas.data.some(c => String(c.id) === saved)
+          const id = isValid ? saved : String(resCanchas.data[0].id)
+          setCanchaId(id)
+          localStorage.setItem('canchaId', id)
+        }
         const map = {}
         ;(resConfig.data || []).forEach(e => { map[e.clave] = e.valor })
         setConfigData(map)
@@ -251,7 +257,7 @@ export default function Home() {
             {canchas.length > 1 && (
               <div>
                 <label className="label">⚽ Cancha</label>
-                <select value={canchaId} onChange={(e) => setCanchaId(e.target.value)} className="input">
+                <select value={canchaId} onChange={(e) => { setCanchaId(e.target.value); localStorage.setItem('canchaId', e.target.value) }} className="input">
                   {canchas.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nombre}
