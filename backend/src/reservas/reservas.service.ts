@@ -53,23 +53,23 @@ export class ReservasService {
 
     const slotsOrdenados = [...slots].sort((a, b) => a.hora_inicio - b.hora_inicio);
 
-    // Verificar conflictos por cada slot individualmente
+    // Verificar conflictos usando los slots exactos (no el rango hora_inicio..hora_fin)
+    const reservasActivas = await this.prisma.reserva.findMany({
+      where: { cancha_id, fecha: fechaDate, estado: { in: ['confirmada', 'validando'] } },
+      select: { hora_inicio: true, hora_fin: true, slots: true },
+    });
+    const horasOcupadas = new Set<number>();
+    for (const r of reservasActivas) {
+      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+      for (const s of rangos) {
+        for (let h = s.hora_inicio; h < s.hora_fin; h++) horasOcupadas.add(h);
+      }
+    }
     for (const slot of slotsOrdenados) {
-      const hora_fin = slot.hora_inicio + 1;
-      const conflicto = await this.prisma.reserva.findFirst({
-        where: {
-          cancha_id,
-          fecha: fechaDate,
-          estado: { in: ['confirmada', 'validando'] },
-          AND: [
-            { hora_inicio: { lt: hora_fin } },
-            { hora_fin: { gt: slot.hora_inicio } },
-          ],
-        },
-      });
-      if (conflicto) {
+      if (horasOcupadas.has(slot.hora_inicio)) {
         throw new ConflictException(
-          `El horario ${slot.hora_inicio}:00 - ${hora_fin}:00 ya está reservado`,
+          `El horario ${slot.hora_inicio}:00 - ${slot.hora_inicio + 1}:00 ya está reservado`,
         );
       }
     }
@@ -184,21 +184,27 @@ export class ReservasService {
       throw new BadRequestException('Esta reserva no puede ser aprobada');
     }
 
-    const conflicto = await this.prisma.reserva.findFirst({
-      where: {
-        cancha_id: reserva.cancha_id,
-        fecha: reserva.fecha,
-        estado: 'confirmada',
-        id: { not: id },
-        AND: [
-          { hora_inicio: { lt: reserva.hora_fin } },
-          { hora_fin: { gt: reserva.hora_inicio } },
-        ],
-      },
+    const reservasConfirmadas = await this.prisma.reserva.findMany({
+      where: { cancha_id: reserva.cancha_id, fecha: reserva.fecha, estado: 'confirmada', id: { not: id } },
+      select: { hora_inicio: true, hora_fin: true, slots: true },
     });
-
-    if (conflicto) {
-      throw new ConflictException('Hay un conflicto de horario con otra reserva confirmada');
+    const horasConfirmadas = new Set<number>();
+    for (const r of reservasConfirmadas) {
+      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+      for (const s of rangos) {
+        for (let h = s.hora_inicio; h < s.hora_fin; h++) horasConfirmadas.add(h);
+      }
+    }
+    const reservaSlots = Array.isArray(reserva.slots) && (reserva.slots as any[]).length > 0
+      ? reserva.slots as any[]
+      : [{ hora_inicio: reserva.hora_inicio, hora_fin: reserva.hora_fin }];
+    for (const s of reservaSlots) {
+      for (let h = s.hora_inicio; h < s.hora_fin; h++) {
+        if (horasConfirmadas.has(h)) {
+          throw new ConflictException('Hay un conflicto de horario con otra reserva confirmada');
+        }
+      }
     }
 
     const updated = await this.prisma.reserva.update({

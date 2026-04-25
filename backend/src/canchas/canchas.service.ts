@@ -99,13 +99,15 @@ export class CanchasService {
         fecha: fechaDate,
         estado: { in: ['confirmada', 'validando'] },
       },
-      select: { hora_inicio: true, hora_fin: true },
+      select: { hora_inicio: true, hora_fin: true, slots: true },
     });
 
     const horasOcupadas = new Set<number>();
     for (const r of reservasOcupadas) {
-      for (let h = r.hora_inicio; h < r.hora_fin; h++) {
-        horasOcupadas.add(h);
+      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+      for (const s of rangos) {
+        for (let h = s.hora_inicio; h < s.hora_fin; h++) horasOcupadas.add(h);
       }
     }
 
@@ -144,14 +146,18 @@ export class CanchasService {
         fecha: fechaDate,
         estado: { in: ['confirmada', 'validando', 'pendiente_pago'] },
       },
-      select: { cancha_id: true, hora_inicio: true, hora_fin: true, estado: true },
+      select: { cancha_id: true, hora_inicio: true, hora_fin: true, estado: true, slots: true },
     });
 
     const reservaMap = new Map<number, Map<number, string>>();
     for (const r of reservas) {
       if (!reservaMap.has(r.cancha_id)) reservaMap.set(r.cancha_id, new Map());
-      for (let h = r.hora_inicio; h < r.hora_fin; h++) {
-        reservaMap.get(r.cancha_id)!.set(h, r.estado);
+      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+      for (const s of rangos) {
+        for (let h = s.hora_inicio; h < s.hora_fin; h++) {
+          reservaMap.get(r.cancha_id)!.set(h, r.estado);
+        }
       }
     }
 
