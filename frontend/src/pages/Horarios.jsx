@@ -105,6 +105,9 @@ function SlotTile({ slot, selected, onToggle, index }) {
         <p className="text-xs font-bold text-red-600 leading-tight">{desde}</p>
         <p className="text-xs text-red-400 leading-tight">{hasta} {ampm}</p>
         <p className="text-[10px] text-red-400 mt-1 font-medium uppercase tracking-wide">Ocupado</p>
+        {precio !== null && (
+          <p className="text-[10px] font-bold mt-0.5 text-red-400">S/ {precio.toFixed(2)}</p>
+        )}
       </div>
     )
   }
