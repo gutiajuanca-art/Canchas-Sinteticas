@@ -15,27 +15,41 @@ export class ReservasService {
     private eventsGateway: EventsGateway,
   ) {}
 
-  private async getPrecioHora(horaInicio: number, precioBase: number): Promise<number> {
-    const [cfgDiurno, cfgNocturno, cfgCambio] = await Promise.all([
-      this.prisma.configuracion.findUnique({ where: { clave: 'precio_diurno' } }),
-      this.prisma.configuracion.findUnique({ where: { clave: 'precio_nocturno' } }),
-      this.prisma.configuracion.findUnique({ where: { clave: 'hora_cambio_precio' } }),
-    ]);
-    const horaCambio = cfgCambio ? Number(cfgCambio.valor) : 18;
-    if (horaInicio < horaCambio) {
-      return cfgDiurno ? Number(cfgDiurno.valor) : precioBase;
-    }
-    return cfgNocturno ? Number(cfgNocturno.valor) : precioBase;
+  private precioParaSlot(
+    horaInicio: number,
+    tarifas: { hora_inicio: number; hora_fin: number; precio: any }[],
+    precioDiurno: number,
+    precioNocturno: number,
+    horaCambio: number,
+  ): number {
+    const tarifa = tarifas.find((t) => horaInicio >= t.hora_inicio && horaInicio < t.hora_fin);
+    if (tarifa) return Number(tarifa.precio);
+    return horaInicio < horaCambio ? precioDiurno : precioNocturno;
   }
 
   async crear(dto: CrearReservaDto) {
     const { cancha_id, fecha, slots } = dto;
     const fechaDate = new Date(fecha + 'T00:00:00.000Z');
 
-    const cancha = await this.prisma.cancha.findUnique({ where: { id: cancha_id } });
+    if (!slots || slots.length === 0) throw new BadRequestException('Debes seleccionar al menos un horario');
+
+    const [cancha, cfgDiurno, cfgNocturno, cfgCambio] = await Promise.all([
+      this.prisma.cancha.findUnique({
+        where: { id: cancha_id },
+        include: { tarifas: { where: { activa: true }, orderBy: { hora_inicio: 'asc' } } },
+      }),
+      this.prisma.configuracion.findUnique({ where: { clave: 'precio_diurno' } }),
+      this.prisma.configuracion.findUnique({ where: { clave: 'precio_nocturno' } }),
+      this.prisma.configuracion.findUnique({ where: { clave: 'hora_cambio_precio' } }),
+    ]);
+
     if (!cancha) throw new NotFoundException('Cancha no encontrada');
     if (!cancha.activa) throw new BadRequestException('Cancha no disponible');
-    if (!slots || slots.length === 0) throw new BadRequestException('Debes seleccionar al menos un horario');
+
+    const tarifas = (cancha as any).tarifas || [];
+    const horaCambio = cfgCambio ? Number(cfgCambio.valor) : 18;
+    const precioDiurno = cfgDiurno ? Number(cfgDiurno.valor) : Number(cancha.precio_por_hora);
+    const precioNocturno = cfgNocturno ? Number(cfgNocturno.valor) : Number(cancha.precio_por_hora);
 
     const slotsOrdenados = [...slots].sort((a, b) => a.hora_inicio - b.hora_inicio);
 
@@ -60,13 +74,11 @@ export class ReservasService {
       }
     }
 
-    // Calcular precio por slot
-    const slotsConPrecio = await Promise.all(
-      slotsOrdenados.map(async (slot) => {
-        const precio = await this.getPrecioHora(slot.hora_inicio, Number(cancha.precio_por_hora));
-        return { hora_inicio: slot.hora_inicio, hora_fin: slot.hora_inicio + 1, precio };
-      }),
-    );
+    // Calcular precio por slot usando TarifaHoraria (igual que getDisponibilidad)
+    const slotsConPrecio = slotsOrdenados.map((slot) => {
+      const precio = this.precioParaSlot(slot.hora_inicio, tarifas, precioDiurno, precioNocturno, horaCambio);
+      return { hora_inicio: slot.hora_inicio, hora_fin: slot.hora_inicio + 1, precio };
+    });
 
     const montoTotal = slotsConPrecio.reduce((sum, s) => sum + s.precio, 0);
     const hora_inicio = slotsOrdenados[0].hora_inicio;

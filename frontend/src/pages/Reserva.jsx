@@ -100,7 +100,7 @@ export default function Reserva() {
         ...(clienteUser?.id ? { user_id: clienteUser.id } : {}),
       })
       setReservaCreada(res.data)
-      setMontoTotal(Number(res.data.monto))
+      setMontoTotal(precioEstimado)
       setStep('pago')
     } catch (err) {
       const msg = err.response?.data?.message || 'Error al crear la reserva'
