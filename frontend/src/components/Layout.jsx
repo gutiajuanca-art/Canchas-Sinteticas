@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { usePwaInstall } from '../hooks/usePwaInstall'
 
 export default function Layout({ children, title, showBack = true }) {
   const navigate = useNavigate()
@@ -7,9 +9,36 @@ export default function Layout({ children, title, showBack = true }) {
   })()
   const logoUrl     = localStorage.getItem('negocio_logo') || null
   const negocioNombre = localStorage.getItem('negocio_nombre') || 'Canchas Sintéticas'
+  const { canInstall, install, isIOS } = usePwaInstall()
+  const [showIosHint, setShowIosHint] = useState(false)
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* iOS install hint */}
+      {showIosHint && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50"
+          onClick={() => setShowIosHint(false)}
+        >
+          <div
+            className="bg-white rounded-t-2xl p-6 pb-8 w-full max-w-lg shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <p className="font-bold text-gray-900 text-center mb-3">Instalar app</p>
+            <p className="text-sm text-gray-600 text-center leading-relaxed">
+              Pulsa el botón <strong>Compartir</strong> (⬆) de Safari y luego
+              <strong> "Añadir a pantalla de inicio"</strong>
+            </p>
+            <button
+              onClick={() => setShowIosHint(false)}
+              className="mt-5 w-full py-3 bg-green-600 text-white rounded-xl font-semibold"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="bg-green-600 text-white shadow-md sticky top-0 z-10">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
@@ -40,6 +69,15 @@ export default function Layout({ children, title, showBack = true }) {
               {!title && <p className="text-green-100 text-xs">Reservas en línea</p>}
             </div>
           </div>
+          {canInstall && (
+            <button
+              onClick={isIOS ? () => setShowIosHint(true) : install}
+              className="shrink-0 flex items-center gap-1 bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white transition-colors"
+              title="Instalar app"
+            >
+              ⬇ App
+            </button>
+          )}
           <button
             onClick={() => navigate(clienteUser ? '/perfil' : '/login')}
             className="shrink-0 flex items-center gap-1.5 bg-green-700 hover:bg-green-800 px-3 py-1.5 rounded-xl transition-colors text-sm font-medium"

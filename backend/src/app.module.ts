@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { EventsModule } from './websockets/events.module';
 import { ConfiguracionModule } from './configuracion/configuracion.module';
+import { PushModule } from './push/push.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { ConfiguracionModule } from './configuracion/configuracion.module';
     UploadsModule,
     EventsModule,
     ConfiguracionModule,
+    PushModule,
   ],
 })
 export class AppModule {}

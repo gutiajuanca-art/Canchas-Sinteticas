@@ -46,6 +46,9 @@ services:
       PORT: 3000
       NODE_ENV: production
       UPLOAD_PATH: /app/uploads
+      VAPID_PUBLIC_KEY: BBi1f5GI0m12fWAKnQuWDNfRcG0CDnP9Ebhih2c2Xai5LB9JCocsycWmwiffv2ZZr2vsMTUclIWHNvwC5IVrYbg
+      VAPID_PRIVATE_KEY: hv3-myX5jAhhk6fGqVsYunV_4_316l5VrGL1PZbtz2s
+      VAPID_EMAIL: mailto:admin@canchas.com
     volumes:
       - uploads_data:/app/uploads
     depends_on:

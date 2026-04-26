@@ -10,6 +10,8 @@ import {
   crearTarifa, actualizarTarifa, eliminarTarifa,
 } from '../lib/api'
 import { useSocket } from '../hooks/useSocket'
+import { usePwaInstall } from '../hooks/usePwaInstall'
+import { usePushNotifications } from '../hooks/usePushNotifications'
 import { THEMES, applyTheme } from '../themes'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -26,6 +28,23 @@ const ESTADO_CONFIG = {
   validando:      { label: 'Validando',  color: 'bg-blue-100 text-blue-800' },
   confirmada:     { label: 'Confirmada', color: 'bg-green-100 text-green-800' },
   rechazada:      { label: 'Rechazada',  color: 'bg-red-100 text-red-800' },
+}
+
+// ─── Sonido de notificación (Web Audio API) ────────────────────────────────
+function playNotificationSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)()
+    ;[{ freq: 880, t: 0 }, { freq: 1109, t: 0.12 }, { freq: 1320, t: 0.24 }].forEach(({ freq, t }) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.connect(gain); gain.connect(ctx.destination)
+      osc.type = 'sine'; osc.frequency.value = freq
+      gain.gain.setValueAtTime(0, ctx.currentTime + t)
+      gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + t + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.6)
+      osc.start(ctx.currentTime + t); osc.stop(ctx.currentTime + t + 0.6)
+    })
+  } catch {}
 }
 
 // ─── Toast global ──────────────────────────────────────────────────────────
@@ -277,7 +296,13 @@ function SeccionReservas({ showNotification }) {
   useEffect(() => { cargar() }, [cargar])
 
   useSocket({
-    admin_reserva_creada:     () => { showNotification('🔔 Nueva reserva recibida', 'info'); cargar() },
+    admin_reserva_creada: (reserva) => {
+      playNotificationSound()
+      const nombre = reserva?.cliente_nombre || 'nuevo cliente'
+      const cancha = reserva?.cancha?.nombre || ''
+      showNotification(`🏟️ Nueva reserva de ${nombre}${cancha ? ' — ' + cancha : ''}`, 'info')
+      cargar()
+    },
     admin_reserva_actualizada:() => cargar(),
     admin_reserva_confirmada: () => cargar(),
     admin_reserva_rechazada:  () => cargar(),
@@ -1600,11 +1625,21 @@ export default function AdminPanel() {
   const navigate = useNavigate()
   const [seccion, setSeccion] = useState('reservas')
   const [notification, setNotification] = useState(null)
+  const { canInstall, install, isIOS } = usePwaInstall()
+  const [showIosHint, setShowIosHint] = useState(false)
+  const { subscribe: subscribePush } = usePushNotifications({ isAdmin: true })
 
   const showNotification = useCallback((msg, type = 'success') => {
     setNotification({ msg, type })
     setTimeout(() => setNotification(null), 3500)
   }, [])
+
+  // Solicitar permiso de notificaciones push al cargar el panel
+  useEffect(() => {
+    if ('Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window) {
+      subscribePush()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token')
@@ -1614,6 +1649,19 @@ export default function AdminPanel() {
   return (
     <div className="min-h-screen bg-gray-100">
       <Toast notification={notification} />
+
+      {/* iOS install hint */}
+      {showIosHint && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setShowIosHint(false)}>
+          <div className="bg-white rounded-t-2xl p-6 pb-8 w-full max-w-lg shadow-2xl" onClick={e => e.stopPropagation()}>
+            <p className="font-bold text-gray-900 text-center mb-3">Instalar app</p>
+            <p className="text-sm text-gray-600 text-center leading-relaxed">
+              Pulsa el botón <strong>Compartir</strong> (⬆) de Safari y luego <strong>"Añadir a pantalla de inicio"</strong>
+            </p>
+            <button onClick={() => setShowIosHint(false)} className="mt-5 w-full py-3 bg-green-600 text-white rounded-xl font-semibold">Entendido</button>
+          </div>
+        </div>
+      )}
 
       {/* Header */}
       <header className="bg-gray-900 text-white px-4 py-4 shadow-lg sticky top-0 z-40">
@@ -1636,9 +1684,19 @@ export default function AdminPanel() {
               </p>
             </div>
           </div>
-          <button onClick={handleLogout} className="text-gray-400 hover:text-white text-sm">
-            Salir →
-          </button>
+          <div className="flex items-center gap-2">
+            {canInstall && (
+              <button
+                onClick={isIOS ? () => setShowIosHint(true) : install}
+                className="text-xs bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg font-medium transition-colors"
+              >
+                ⬇ App
+              </button>
+            )}
+            <button onClick={handleLogout} className="text-gray-400 hover:text-white text-sm">
+              Salir →
+            </button>
+          </div>
         </div>
       </header>
 

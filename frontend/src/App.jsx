@@ -17,8 +17,20 @@ function PrivateRoute({ children }) {
   return token ? children : <Navigate to="/admin/login" replace />
 }
 
+const APP_VERSION = '2'
+const KEEP_KEYS = ['admin_token', 'cliente_user', 'negocio_logo', 'negocio_nombre', 'canchaId', 'tema_activo']
+
 export default function App() {
   useEffect(() => {
+    // Limpiar localStorage si la versión de la app cambió
+    if (localStorage.getItem('app_version') !== APP_VERSION) {
+      const saved = {}
+      KEEP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) saved[k] = v })
+      localStorage.clear()
+      Object.entries(saved).forEach(([k, v]) => localStorage.setItem(k, v))
+      localStorage.setItem('app_version', APP_VERSION)
+    }
+
     // Aplicar tema cacheado inmediatamente para evitar flash
     const cached = localStorage.getItem('tema_activo') || 'verde'
     applyTheme(cached)

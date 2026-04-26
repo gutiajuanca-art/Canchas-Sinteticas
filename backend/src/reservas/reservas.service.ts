@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventsGateway } from '../websockets/events.gateway';
+import { PushService } from '../push/push.service';
 import { CrearReservaDto } from './reservas.dto';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class ReservasService {
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
+    private pushService: PushService,
   ) {}
 
   private precioParaSlot(
@@ -101,6 +103,14 @@ export class ReservasService {
     });
 
     this.eventsGateway.emitReservaCreada(reserva);
+
+    const horaLabel = `${hora_inicio}:00 - ${hora_fin}:00`;
+    this.pushService.sendToAdmins({
+      title: '🏟️ Nueva reserva',
+      body: `${dto.cliente_nombre} — ${(reserva as any).cancha?.nombre || ''} — ${horaLabel}`,
+      url: '/admin',
+    }).catch(() => {});
+
     return reserva;
   }
 

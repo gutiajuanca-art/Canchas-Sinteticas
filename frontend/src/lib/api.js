@@ -114,4 +114,10 @@ export const uploadLogo = (formData) =>
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 
+// ─── Push notifications ────────────────────────────────────────────────────
+export const getPushVapidKey = () => api.get('/push/vapid-key')
+export const subscribePush = (data) => api.post('/push/subscribe', data)
+export const unsubscribePush = (endpoint) => api.delete('/push/unsubscribe', { data: { endpoint } })
+
+export { api }
 export default api
