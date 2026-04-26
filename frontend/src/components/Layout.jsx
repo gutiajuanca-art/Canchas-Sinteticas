@@ -75,7 +75,7 @@ export default function Layout({ children, title, showBack = true }) {
               className="shrink-0 flex items-center gap-1 bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white transition-colors"
               title="Instalar app"
             >
-              ⬇ App
+              📲 Instalar
             </button>
           )}
           <button

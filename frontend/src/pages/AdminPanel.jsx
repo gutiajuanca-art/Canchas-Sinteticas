@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   getTodasReservas, aprobarReserva, rechazarReserva, eliminarReserva,
@@ -11,7 +11,6 @@ import {
 } from '../lib/api'
 import { useSocket } from '../hooks/useSocket'
 import { usePwaInstall } from '../hooks/usePwaInstall'
-import { usePushNotifications } from '../hooks/usePushNotifications'
 import { THEMES, applyTheme } from '../themes'
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -296,13 +295,7 @@ function SeccionReservas({ showNotification }) {
   useEffect(() => { cargar() }, [cargar])
 
   useSocket({
-    admin_reserva_creada: (reserva) => {
-      playNotificationSound()
-      const nombre = reserva?.cliente_nombre || 'nuevo cliente'
-      const cancha = reserva?.cancha?.nombre || ''
-      showNotification(`🏟️ Nueva reserva de ${nombre}${cancha ? ' — ' + cancha : ''}`, 'info')
-      cargar()
-    },
+    admin_reserva_creada: () => cargar(),
     admin_reserva_actualizada:() => cargar(),
     admin_reserva_confirmada: () => cargar(),
     admin_reserva_rechazada:  () => cargar(),
@@ -1627,19 +1620,35 @@ export default function AdminPanel() {
   const [notification, setNotification] = useState(null)
   const { canInstall, install, isIOS } = usePwaInstall()
   const [showIosHint, setShowIosHint] = useState(false)
-  const { subscribe: subscribePush } = usePushNotifications({ isAdmin: true })
+  const notifiedRef = useRef(null)
 
   const showNotification = useCallback((msg, type = 'success') => {
     setNotification({ msg, type })
     setTimeout(() => setNotification(null), 3500)
   }, [])
 
-  // Solicitar permiso de notificaciones push al cargar el panel
+  // Polling cada 15 segundos para detectar nuevas reservas (sonido + toast)
   useEffect(() => {
-    if ('Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window) {
-      subscribePush()
+    const poll = async () => {
+      try {
+        const { data } = await getTodasReservas({ estado: 'pendiente_pago' })
+        if (notifiedRef.current === null) {
+          notifiedRef.current = new Set(data.map(r => r.id))
+          return
+        }
+        const nuevas = data.filter(r => !notifiedRef.current.has(r.id))
+        if (nuevas.length > 0) {
+          playNotificationSound()
+          const nombres = nuevas.map(r => r.cliente_nombre).join(', ')
+          showNotification(`🏟️ Nueva reserva de ${nombres}`, 'info')
+        }
+        notifiedRef.current = new Set(data.map(r => r.id))
+      } catch {}
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    poll()
+    const id = setInterval(poll, 15000)
+    return () => clearInterval(id)
+  }, [showNotification])
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token')
@@ -1690,7 +1699,7 @@ export default function AdminPanel() {
                 onClick={isIOS ? () => setShowIosHint(true) : install}
                 className="text-xs bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg font-medium transition-colors"
               >
-                ⬇ App
+                📲 Instalar
               </button>
             )}
             <button onClick={handleLogout} className="text-gray-400 hover:text-white text-sm">

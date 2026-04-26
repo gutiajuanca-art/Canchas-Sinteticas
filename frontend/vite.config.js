@@ -6,35 +6,33 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      strategies: 'injectManifest',
-      srcDir: 'src',
-      filename: 'sw.js',
       registerType: 'autoUpdate',
-      injectManifest: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+      workbox: {
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
+        globPatterns: [],
+        runtimeCaching: [],
       },
+      devOptions: { enabled: false },
       manifest: {
         name: 'Canchas Sintéticas',
         short_name: 'Canchas',
-        description: 'Reserva tu cancha sintética fácil y rápido',
+        description: 'Reserva tu cancha fácil y rápido',
         theme_color: '#16a34a',
-        background_color: '#f9fafb',
+        background_color: '#f0fdf4',
         display: 'standalone',
+        orientation: 'portrait',
         start_url: '/',
         scope: '/',
         icons: [
-          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
     }),
   ],
   server: {
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-      },
-    },
+    proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: true } },
   },
 })
