@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { getDisponibilidad, crearReserva, getPublicConfig, marcarEfectivo, canjearPuntos } from '../lib/api'
@@ -41,6 +41,7 @@ export default function Reserva() {
   const [montoTotal, setMontoTotal] = useState(0)
   const [metodoPago, setMetodoPago] = useState('yape')
   const [loadingEfectivo, setLoadingEfectivo] = useState(false)
+  const markedEfectivoRef = useRef(false)
   const [loadingCanje, setLoadingCanje] = useState(false)
   const puedeCanjer = horas.length === 1 && (clienteUser?.puntos || 0) >= 100
 
@@ -113,13 +114,18 @@ export default function Reserva() {
   const yapeNumero = config.yape_numero || cancha?.yape_numero || '—'
   const yapeNombre = config.yape_nombre || 'Canchas Sintéticas'
 
-  const handleEfectivo = async () => {
-    setLoadingEfectivo(true)
-    try { await marcarEfectivo(reservaCreada.id) } catch { /* continuar igual */ }
-    finally {
-      setLoadingEfectivo(false)
-      setStep('efectivo_pendiente')
+  const handleSelectEfectivo = async () => {
+    setMetodoPago('efectivo')
+    if (!markedEfectivoRef.current && reservaCreada) {
+      markedEfectivoRef.current = true
+      setLoadingEfectivo(true)
+      try { await marcarEfectivo(reservaCreada.id) } catch { /* idempotente */ }
+      finally { setLoadingEfectivo(false) }
     }
+  }
+
+  const handleEfectivo = () => {
+    setStep('efectivo_pendiente')
   }
 
   if (loadingCancha) return (
@@ -210,7 +216,7 @@ export default function Reserva() {
             Pagar con Yape
           </button>
           <button
-            onClick={() => setMetodoPago('efectivo')}
+            onClick={handleSelectEfectivo}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm border-2 transition-all ${
               metodoPago === 'efectivo'
                 ? 'border-green-500 bg-green-50 text-green-700 shadow-sm'
@@ -294,7 +300,7 @@ export default function Reserva() {
               </div>
             </div>
             <button onClick={handleEfectivo} disabled={loadingEfectivo} className="btn-primary">
-              {loadingEfectivo ? 'Registrando...' : 'Confirmar y Ver Estado de Reserva →'}
+              {loadingEfectivo ? 'Registrando...' : 'Ver Estado de Reserva →'}
             </button>
           </>
         )}

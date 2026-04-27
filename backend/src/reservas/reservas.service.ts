@@ -173,7 +173,7 @@ export class ReservasService {
   async subirComprobante(id: number, comprobanteUrl: string) {
     const reserva = await this.findOne(id);
 
-    if (reserva.estado !== 'pendiente_pago') {
+    if (!['pendiente_pago', 'pendiente_efectivo'].includes(reserva.estado)) {
       throw new BadRequestException('Esta reserva ya tiene un comprobante o fue procesada');
     }
 
