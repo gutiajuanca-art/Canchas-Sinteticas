@@ -269,6 +269,15 @@ export default function Reserva() {
                 </div>
               </div>
             </div>
+            <div className="card mb-4 border-orange-300 bg-orange-50">
+              <p className="text-sm font-bold text-orange-800 flex items-center gap-2">
+                ⏰ Llega con anticipación
+              </p>
+              <p className="text-sm text-orange-700 mt-1">
+                Para asegurar tu reserva, realiza el pago con al menos{' '}
+                <strong>1 hora de anticipación</strong> a tu horario.
+              </p>
+            </div>
             <div className="card mb-4">
               <div className="flex items-center gap-3 mb-3">
                 <span className="text-3xl">💵</span>

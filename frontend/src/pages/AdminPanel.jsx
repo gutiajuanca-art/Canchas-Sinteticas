@@ -1368,12 +1368,12 @@ function SeccionDisponibilidad({ showNotification }) {
       {/* Leyenda */}
       <div className="flex flex-wrap gap-3 text-xs">
         {[
-          { cls: 'cel-libre',       label: 'Libre'      },
-          { cls: 'cel-confirmada',  label: 'Confirmada' },
-          { cls: 'cel-validando',   label: 'Validando'  },
-          { cls: 'cel-pendiente',   label: 'Pendiente'  },
-          { cls: 'cel-efectivo',    label: 'Por cobrar' },
-          { cls: 'cel-fuera-rango', label: 'Sin horario'},
+          { cls: 'cel-libre',       label: '🟢 Disponible'       },
+          { cls: 'cel-confirmada',  label: '🔴 Confirmada'        },
+          { cls: 'cel-validando',   label: '🟠 Validando'         },
+          { cls: 'cel-pendiente',   label: '🟡 Pendiente de pago' },
+          { cls: 'cel-efectivo',    label: '💵 Por cobrar'        },
+          { cls: 'cel-fuera-rango', label: '⬜ Fuera de horario'  },
         ].map(({ cls, label }) => (
           <span key={cls} className="flex items-center gap-1.5">
             <span className={`w-4 h-4 rounded inline-block leyenda-${cls}`}></span>
@@ -1649,6 +1649,14 @@ export default function AdminPanel() {
   const { canInstall, install, isIOS } = usePwaInstall()
   const [showIosHint, setShowIosHint] = useState(false)
   const notifiedRef = useRef(null)
+  const soundEnabledRef = useRef(false)
+  const [soundEnabled, setSoundEnabled] = useState(false)
+
+  const handleEnableSound = () => {
+    playNotificationSound()
+    soundEnabledRef.current = true
+    setSoundEnabled(true)
+  }
 
   const showNotification = useCallback((msg, type = 'success') => {
     setNotification({ msg, type })
@@ -1658,6 +1666,7 @@ export default function AdminPanel() {
   // Polling cada 15 segundos para detectar nuevas reservas (sonido + toast)
   useEffect(() => {
     const poll = async () => {
+      console.log('[POLL] revisando reservas...')
       try {
         const { data } = await getTodasReservas({ estado: 'pendiente_pago' })
         const { data: dataEfectivo } = await getTodasReservas({ estado: 'pendiente_efectivo' })
@@ -1668,7 +1677,7 @@ export default function AdminPanel() {
         }
         const nuevas = allData.filter(r => !notifiedRef.current.has(r.id))
         if (nuevas.length > 0) {
-          playNotificationSound()
+          if (soundEnabledRef.current) playNotificationSound()
           const nombres = nuevas.map(r => r.cliente_nombre).join(', ')
           showNotification(`🏟️ Nueva reserva de ${nombres}`, 'info')
         }
@@ -1682,7 +1691,7 @@ export default function AdminPanel() {
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token')
-    navigate('/admin/login')
+    navigate('/')
   }
 
   return (
@@ -1724,6 +1733,17 @@ export default function AdminPanel() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleEnableSound}
+              title="Activar notificaciones de sonido"
+              className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
+                soundEnabled
+                  ? 'bg-green-500 text-white'
+                  : 'bg-white/20 hover:bg-white/30 text-white'
+              }`}
+            >
+              {soundEnabled ? '🔔 Activo' : '🔔 Sonido'}
+            </button>
             {canInstall && (
               <button
                 onClick={isIOS ? () => setShowIosHint(true) : install}
