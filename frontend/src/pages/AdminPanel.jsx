@@ -23,10 +23,11 @@ function formatHora(h) {
 }
 
 const ESTADO_CONFIG = {
-  pendiente_pago: { label: 'Pendiente',  color: 'bg-yellow-100 text-yellow-800' },
-  validando:      { label: 'Validando',  color: 'bg-blue-100 text-blue-800' },
-  confirmada:     { label: 'Confirmada', color: 'bg-green-100 text-green-800' },
-  rechazada:      { label: 'Rechazada',  color: 'bg-red-100 text-red-800' },
+  pendiente_pago:      { label: 'Pendiente',  color: 'bg-yellow-100 text-yellow-800' },
+  pendiente_efectivo:  { label: 'Por cobrar', color: 'bg-purple-100 text-purple-800' },
+  validando:           { label: 'Validando',  color: 'bg-blue-100 text-blue-800' },
+  confirmada:          { label: 'Confirmada', color: 'bg-green-100 text-green-800' },
+  rechazada:           { label: 'Rechazada',  color: 'bg-red-100 text-red-800' },
 }
 
 // ─── Sonido de notificación (Web Audio API) ────────────────────────────────
@@ -63,12 +64,13 @@ function Toast({ notification }) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 const TABS = [
-  { id: 'hoy',        label: 'Hoy',         estado: null,             usaFecha: true,  esRechazadas: false },
-  { id: 'confirmadas',label: 'Confirmadas',  estado: 'confirmada',     usaFecha: true,  esRechazadas: false },
-  { id: 'todas',      label: 'Todas',        estado: null,             usaFecha: false, esRechazadas: false },
-  { id: 'validando',  label: 'Validando',    estado: 'validando',      usaFecha: false, esRechazadas: false },
-  { id: 'pendientes', label: 'Pendientes',   estado: 'pendiente_pago', usaFecha: false, esRechazadas: false },
-  { id: 'rechazadas', label: 'Rechazadas',   estado: 'rechazada',      usaFecha: false, esRechazadas: true  },
+  { id: 'hoy',        label: 'Hoy',           estado: null,                 usaFecha: true,  esRechazadas: false },
+  { id: 'confirmadas',label: 'Confirmadas',    estado: 'confirmada',         usaFecha: true,  esRechazadas: false },
+  { id: 'todas',      label: 'Todas',          estado: null,                 usaFecha: false, esRechazadas: false },
+  { id: 'efectivo',   label: '💵 Por cobrar',  estado: 'pendiente_efectivo', usaFecha: false, esRechazadas: false },
+  { id: 'validando',  label: 'Validando',      estado: 'validando',          usaFecha: false, esRechazadas: false },
+  { id: 'pendientes', label: 'Pendientes',     estado: 'pendiente_pago',     usaFecha: false, esRechazadas: false },
+  { id: 'rechazadas', label: 'Rechazadas',     estado: 'rechazada',          usaFecha: false, esRechazadas: true  },
 ]
 
 // Tabs visibles en la vista principal (sin rechazadas)
@@ -84,8 +86,8 @@ function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) 
   const isLoading = loadingId === reserva.id
   const fecha = new Date(reserva.fecha.split('T')[0] + 'T12:00:00')
     .toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })
-  const canAccion = ['validando', 'pendiente_pago'].includes(reserva.estado)
-  const esEfectivo = reserva.notas?.includes('Pago en efectivo')
+  const canAccion = ['validando', 'pendiente_pago', 'pendiente_efectivo'].includes(reserva.estado)
+  const esEfectivo = reserva.estado === 'pendiente_efectivo' || reserva.notas?.includes('Pago en efectivo')
   const slots = Array.isArray(reserva.slots) && reserva.slots.length > 0 ? reserva.slots : null
   const horariosLabel = slots
     ? slots.map(s => `${formatHora(s.hora_inicio)}–${formatHora(s.hora_fin)}`).join(' | ')
@@ -211,14 +213,14 @@ function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) 
                     disabled={isLoading}
                     className="btn-success flex-1 text-sm py-2"
                   >
-                    {isLoading ? '...' : '✔ Aprobar'}
+                    {isLoading ? '...' : reserva.estado === 'pendiente_efectivo' ? '✅ Confirmar pago' : '✔ Aprobar'}
                   </button>
                   <button
                     onClick={() => setShowMotivo(true)}
                     disabled={isLoading}
                     className="btn-danger flex-1 text-sm py-2"
                   >
-                    ✘ Rechazar
+                    {reserva.estado === 'pendiente_efectivo' ? '❌ No se presentó' : '✘ Rechazar'}
                   </button>
                 </div>
               ) : (
@@ -1279,10 +1281,11 @@ function SeccionConfig({ showNotification }) {
 const HORAS_MATRIZ = Array.from({ length: 17 }, (_, i) => i + 6) // 6:00..22:00 (fin 23:00)
 
 function celColor(estado) {
-  if (estado === null)             return 'cel-libre'
-  if (estado === 'confirmada')     return 'cel-confirmada'
-  if (estado === 'validando')      return 'cel-validando'
-  if (estado === 'pendiente_pago') return 'cel-pendiente'
+  if (estado === null)                  return 'cel-libre'
+  if (estado === 'confirmada')          return 'cel-confirmada'
+  if (estado === 'validando')           return 'cel-validando'
+  if (estado === 'pendiente_pago')      return 'cel-pendiente'
+  if (estado === 'pendiente_efectivo')  return 'cel-efectivo'
   return 'cel-fuera-rango' // fuera_rango u otros estados desconocidos
 }
 
@@ -1374,6 +1377,7 @@ function SeccionDisponibilidad({ showNotification }) {
           { cls: 'cel-confirmada',  label: 'Confirmada' },
           { cls: 'cel-validando',   label: 'Validando'  },
           { cls: 'cel-pendiente',   label: 'Pendiente'  },
+          { cls: 'cel-efectivo',    label: 'Por cobrar' },
           { cls: 'cel-fuera-rango', label: 'Sin horario'},
         ].map(({ cls, label }) => (
           <span key={cls} className="flex items-center gap-1.5">
@@ -1443,7 +1447,7 @@ function SeccionDisponibilidad({ showNotification }) {
                               : slot.estado || ''
                             }
                           >
-                            {esFuera ? '—' : isLibre ? '✓' : slot.estado === 'validando' ? '~' : slot.estado === 'pendiente_pago' ? '?' : '✗'}
+                            {esFuera ? '—' : isLibre ? '✓' : slot.estado === 'validando' ? '~' : slot.estado === 'pendiente_pago' ? '?' : slot.estado === 'pendiente_efectivo' ? '$' : '✗'}
                           </td>
                         )
                       })}
@@ -1468,11 +1472,13 @@ function SeccionDisponibilidad({ showNotification }) {
         .cel-confirmada    { background: #fee2e2; color: #dc2626; }
         .cel-validando     { background: #ffedd5; color: #ea580c; }
         .cel-pendiente     { background: #fef9c3; color: #ca8a04; }
+        .cel-efectivo      { background: #f3e8ff; color: #7c3aed; }
         .cel-fuera-rango   { background: #f3f4f6; color: #d1d5db; cursor: not-allowed; }
         .leyenda-cel-libre        { background: #dcfce7; border: 1px solid #86efac; }
         .leyenda-cel-confirmada   { background: #fee2e2; border: 1px solid #fca5a5; }
         .leyenda-cel-validando    { background: #ffedd5; border: 1px solid #fdba74; }
         .leyenda-cel-pendiente    { background: #fef9c3; border: 1px solid #fde047; }
+        .leyenda-cel-efectivo     { background: #f3e8ff; border: 1px solid #c4b5fd; }
         .leyenda-cel-fuera-rango  { background: #f3f4f6; border: 1px solid #e5e7eb; }
       `}</style>
     </div>
@@ -1632,17 +1638,19 @@ export default function AdminPanel() {
     const poll = async () => {
       try {
         const { data } = await getTodasReservas({ estado: 'pendiente_pago' })
+        const { data: dataEfectivo } = await getTodasReservas({ estado: 'pendiente_efectivo' })
+        const allData = [...data, ...dataEfectivo]
         if (notifiedRef.current === null) {
-          notifiedRef.current = new Set(data.map(r => r.id))
+          notifiedRef.current = new Set(allData.map(r => r.id))
           return
         }
-        const nuevas = data.filter(r => !notifiedRef.current.has(r.id))
+        const nuevas = allData.filter(r => !notifiedRef.current.has(r.id))
         if (nuevas.length > 0) {
           playNotificationSound()
           const nombres = nuevas.map(r => r.cliente_nombre).join(', ')
           showNotification(`🏟️ Nueva reserva de ${nombres}`, 'info')
         }
-        notifiedRef.current = new Set(data.map(r => r.id))
+        notifiedRef.current = new Set(allData.map(r => r.id))
       } catch {}
     }
     poll()

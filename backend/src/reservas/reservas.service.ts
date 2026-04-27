@@ -57,7 +57,7 @@ export class ReservasService {
 
     // Verificar conflictos usando los slots exactos (no el rango hora_inicio..hora_fin)
     const reservasActivas = await this.prisma.reserva.findMany({
-      where: { cancha_id, fecha: fechaDate, estado: { in: ['confirmada', 'validando'] } },
+      where: { cancha_id, fecha: fechaDate, estado: { in: ['confirmada', 'validando', 'pendiente_pago'] } },
       select: { hora_inicio: true, hora_fin: true, slots: true },
     });
     const horasOcupadas = new Set<number>();
@@ -161,7 +161,7 @@ export class ReservasService {
     const updated = await this.prisma.reserva.update({
       where: { id },
       data: {
-        estado: 'validando',
+        estado: 'pendiente_efectivo',
         notas: 'Pago en efectivo - pendiente confirmación presencial',
       },
       include: { cancha: true },
@@ -190,12 +190,12 @@ export class ReservasService {
   async aprobar(id: number) {
     const reserva = await this.findOne(id);
 
-    if (!['validando', 'pendiente_pago'].includes(reserva.estado)) {
+    if (!['validando', 'pendiente_pago', 'pendiente_efectivo'].includes(reserva.estado)) {
       throw new BadRequestException('Esta reserva no puede ser aprobada');
     }
 
     const reservasConfirmadas = await this.prisma.reserva.findMany({
-      where: { cancha_id: reserva.cancha_id, fecha: reserva.fecha, estado: 'confirmada', id: { not: id } },
+      where: { cancha_id: reserva.cancha_id, fecha: reserva.fecha, estado: { in: ['confirmada', 'validando'] }, id: { not: id } },
       select: { hora_inicio: true, hora_fin: true, slots: true },
     });
     const horasConfirmadas = new Set<number>();
@@ -287,7 +287,7 @@ export class ReservasService {
   async rechazar(id: number, motivo?: string) {
     const reserva = await this.findOne(id);
 
-    if (!['validando', 'pendiente_pago'].includes(reserva.estado)) {
+    if (!['validando', 'pendiente_pago', 'pendiente_efectivo'].includes(reserva.estado)) {
       throw new BadRequestException('Esta reserva no puede ser rechazada');
     }
 

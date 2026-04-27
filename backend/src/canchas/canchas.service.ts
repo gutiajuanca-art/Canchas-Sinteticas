@@ -97,7 +97,7 @@ export class CanchasService {
       where: {
         cancha_id: canchaId,
         fecha: fechaDate,
-        estado: { in: ['confirmada', 'validando'] },
+        estado: { in: ['confirmada', 'validando', 'pendiente_pago'] },
       },
       select: { hora_inicio: true, hora_fin: true, slots: true },
     });
@@ -144,7 +144,7 @@ export class CanchasService {
       where: {
         cancha_id: { in: canchas.map((c) => c.id) },
         fecha: fechaDate,
-        estado: { in: ['confirmada', 'validando', 'pendiente_pago'] },
+        estado: { in: ['confirmada', 'validando', 'pendiente_pago', 'pendiente_efectivo'] },
       },
       select: { cancha_id: true, hora_inicio: true, hora_fin: true, estado: true, slots: true },
     });

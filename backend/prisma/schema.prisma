@@ -121,6 +121,7 @@ model PushSubscription {
 
 enum EstadoReserva {
   pendiente_pago
+  pendiente_efectivo
   validando
   confirmada
   rechazada

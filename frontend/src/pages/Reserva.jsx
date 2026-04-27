@@ -118,7 +118,7 @@ export default function Reserva() {
     try { await marcarEfectivo(reservaCreada.id) } catch { /* continuar igual */ }
     finally {
       setLoadingEfectivo(false)
-      navigate(`/estado/${reservaCreada.id}`)
+      setStep('efectivo_pendiente')
     }
   }
 
@@ -130,6 +130,49 @@ export default function Reserva() {
       </div>
     </Layout>
   )
+
+  // ─── Paso efectivo_pendiente: confirmación efectivo ─────────────────────────
+  if (step === 'efectivo_pendiente' && reservaCreada) {
+    const horariosLabel = horas.length === 1
+      ? `${horaLabel(horas[0])} – ${horaLabel(horas[0] + 1)}`
+      : horas.map(h => horaLabel(h)).join(', ')
+    return (
+      <Layout title="Reserva Registrada">
+        <div className="card space-y-5 text-center">
+          <div className="text-5xl">✅</div>
+          <h2 className="text-xl font-bold text-gray-900">¡Reserva Registrada!</h2>
+
+          <div className="bg-green-50 rounded-xl p-4 text-left space-y-1.5 text-sm">
+            <p><span className="text-gray-500">Cancha:</span> <strong>{cancha?.nombre}</strong></p>
+            <p><span className="text-gray-500">Fecha:</span> <strong className="capitalize">{fechaLabel}</strong></p>
+            <p><span className="text-gray-500">Horario:</span> <strong>{horariosLabel}</strong></p>
+            <p><span className="text-gray-500">Monto:</span> <strong>S/ {precioEstimado.toFixed(2)}</strong></p>
+            <p><span className="text-gray-500">Ref. #:</span> <strong>{reservaCreada.id}</strong></p>
+          </div>
+
+          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-left space-y-2 text-sm">
+            <p className="font-semibold text-yellow-800">📍 Acércate a pagar antes de tu horario reservado.</p>
+            <p className="text-yellow-700">
+              ⚠️ <strong>Importante:</strong> Tu horario no está confirmado hasta que realices el pago.
+              Te recomendamos llegar con anticipación para asegurar tu cancha.
+            </p>
+            <p className="text-yellow-600 text-xs">
+              Si no se realiza el pago, el horario quedará disponible para otros clientes.
+            </p>
+          </div>
+
+          <p className="text-gray-500 text-sm">¡Te esperamos! 🏟️</p>
+
+          <button
+            onClick={() => navigate(`/estado/${reservaCreada.id}`)}
+            className="btn-primary"
+          >
+            Ver estado de mi reserva →
+          </button>
+        </div>
+      </Layout>
+    )
+  }
 
   // ─── Paso 2: Instrucciones de pago ─────────────────────────────────────────
   if (step === 'pago' && reservaCreada) {
