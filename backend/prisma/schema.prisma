@@ -51,6 +51,7 @@ model User {
   password       String
   password_texto String?
   puntos         Int               @default(0)
+  isAdmin        Boolean           @default(false)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
   reservas       Reserva[]

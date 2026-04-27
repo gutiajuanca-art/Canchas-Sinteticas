@@ -14,7 +14,14 @@ import { applyTheme } from './themes'
 
 function PrivateRoute({ children }) {
   const token = localStorage.getItem('admin_token')
-  return token ? children : <Navigate to="/admin/login" replace />
+  if (!token) return <Navigate to="/admin/login" replace />
+  try {
+    const { role } = JSON.parse(atob(token.split('.')[1]))
+    if (role !== 'admin') return <Navigate to="/" replace />
+  } catch {
+    return <Navigate to="/admin/login" replace />
+  }
+  return children
 }
 
 const APP_VERSION = '2'

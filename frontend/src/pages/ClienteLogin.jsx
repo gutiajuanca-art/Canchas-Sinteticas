@@ -26,9 +26,15 @@ export default function ClienteLogin() {
     setLoading(true)
     try {
       const res = await loginCliente({ celular: celularLogin, password: passwordLogin })
-      localStorage.setItem('cliente_token', res.data.access_token)
-      localStorage.setItem('cliente_user', JSON.stringify(res.data.user))
-      navigate(redirect, { replace: true })
+      const { access_token, role, user } = res.data
+      if (role === 'admin') {
+        localStorage.setItem('admin_token', access_token)
+        navigate('/admin', { replace: true })
+      } else {
+        localStorage.setItem('cliente_token', access_token)
+        localStorage.setItem('cliente_user', JSON.stringify(user))
+        navigate(redirect, { replace: true })
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Celular o contraseña incorrectos')
     } finally {

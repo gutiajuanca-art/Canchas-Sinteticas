@@ -101,6 +101,7 @@ export const getUsuario = (id) => api.get(`/auth/usuarios/${id}`)
 export const getUsuarioPassword = (id) => api.get(`/auth/usuarios/${id}/password`)
 export const editarUsuario = (id, data) => api.patch(`/auth/usuarios/${id}`, data)
 export const eliminarUsuario = (id) => api.delete(`/auth/usuarios/${id}`)
+export const toggleAdmin = (id) => api.patch(`/auth/usuarios/${id}/toggle-admin`)
 
 // ─── Configuración (público) ───────────────────────────────────────────────
 export const getPublicConfig = () => api.get('/config/public')

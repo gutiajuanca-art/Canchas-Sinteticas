@@ -5,7 +5,7 @@ import {
   getAllCanchasAdmin, crearCancha, actualizarCancha, toggleCancha,
   getAdminConfig, updateConfig, changeAdminPassword, uploadLogo,
   uploadCanchaFoto, bloquearSlot, getMatrizDisponibilidad,
-  getUsuarios, getUsuarioPassword, eliminarUsuario,
+  getUsuarios, getUsuarioPassword, eliminarUsuario, toggleAdmin,
   agregarFotoCancha, eliminarFotoCancha,
   crearTarifa, actualizarTarifa, eliminarTarifa,
 } from '../lib/api'
@@ -1524,6 +1524,16 @@ function SeccionUsuarios({ showNotification }) {
     }
   }
 
+  const handleToggleAdmin = async (id, esAdmin) => {
+    try {
+      await toggleAdmin(id)
+      showNotification(esAdmin ? '✅ Admin removido' : '⭐ Promovido a admin')
+      cargar()
+    } catch (err) {
+      showNotification(`❌ ${err.response?.data?.message || 'Error'}`, 'error')
+    }
+  }
+
   if (loading) return <div className="text-center py-16 text-gray-400">Cargando usuarios...</div>
 
   return (
@@ -1547,7 +1557,14 @@ function SeccionUsuarios({ showNotification }) {
                     {u.nombre?.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-semibold text-gray-900 truncate">{u.nombre}</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-gray-900 truncate">{u.nombre}</p>
+                      {u.isAdmin && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-semibold shrink-0">
+                          ⭐ Admin
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-gray-500">{u.celular}</p>
                     <p className="text-xs text-gray-400">
                       {new Date(u.createdAt).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -1566,6 +1583,16 @@ function SeccionUsuarios({ showNotification }) {
                   className="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition-colors"
                 >
                   {loadingPass === u.id ? '...' : passwords[u.id] ? `🔑 ${passwords[u.id]}` : '🔑 Ver contraseña'}
+                </button>
+                <button
+                  onClick={() => handleToggleAdmin(u.id, u.isAdmin)}
+                  className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                    u.isAdmin
+                      ? 'bg-purple-100 text-purple-700 hover:bg-purple-200'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {u.isAdmin ? '⭐ Quitar admin' : 'Hacer admin'}
                 </button>
                 <button
                   onClick={() => setConfirmDelete(u)}

@@ -13,6 +13,7 @@ import {
 import { AuthService } from './auth.service';
 import { JwtClienteGuard } from './jwt-cliente.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { JwtAdminGuard } from './jwt-admin.guard';
 import {
   IsString,
   IsNotEmpty,
@@ -136,5 +137,11 @@ export class AuthController {
   @Delete('usuarios/:id')
   eliminarUsuario(@Param('id', ParseIntPipe) id: number) {
     return this.authService.eliminarUsuario(id);
+  }
+
+  @UseGuards(JwtAdminGuard)
+  @Patch('usuarios/:id/toggle-admin')
+  toggleAdmin(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
+    return this.authService.toggleAdmin(id, req.user.userId);
   }
 }

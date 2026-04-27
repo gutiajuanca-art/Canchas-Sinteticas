@@ -60,10 +60,11 @@ export class AuthService {
     const isValid = await bcryptjs.compare(password, user.password);
     if (!isValid) throw new UnauthorizedException('Celular o contraseña incorrectos');
 
-    const payload = { role: 'cliente', sub: user.id };
+    const role = user.isAdmin ? 'admin' : 'cliente';
+    const payload = { role, sub: user.id };
     return {
       access_token: this.jwtService.sign(payload),
-      role: 'cliente',
+      role,
       user: { id: user.id, nombre: user.nombre, celular: user.celular, puntos: user.puntos },
     };
   }
@@ -103,8 +104,21 @@ export class AuthService {
   // ─── Admin: gestión de usuarios ────────────────────────────────────────────
   async listarUsuarios() {
     return this.prisma.user.findMany({
-      select: { id: true, nombre: true, celular: true, puntos: true, createdAt: true },
+      select: { id: true, nombre: true, celular: true, puntos: true, isAdmin: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async toggleAdmin(userId: number, requesterId: number) {
+    if (userId === requesterId) {
+      throw new BadRequestException('No puedes cambiar tu propio rol de administrador');
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { isAdmin: !user.isAdmin },
+      select: { id: true, nombre: true, isAdmin: true },
     });
   }
 
