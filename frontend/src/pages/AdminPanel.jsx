@@ -30,21 +30,10 @@ const ESTADO_CONFIG = {
   rechazada:           { label: 'Rechazada',  color: 'bg-red-100 text-red-800' },
 }
 
-// ─── Sonido de notificación (Web Audio API) ────────────────────────────────
+// ─── Sonido de notificación ───────────────────────────────────────────────
 function playNotificationSound() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)()
-    ;[{ freq: 880, t: 0 }, { freq: 1109, t: 0.12 }, { freq: 1320, t: 0.24 }].forEach(({ freq, t }) => {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.connect(gain); gain.connect(ctx.destination)
-      osc.type = 'sine'; osc.frequency.value = freq
-      gain.gain.setValueAtTime(0, ctx.currentTime + t)
-      gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + t + 0.01)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.6)
-      osc.start(ctx.currentTime + t); osc.stop(ctx.currentTime + t + 0.6)
-    })
-  } catch {}
+  const audio = new Audio('/sounds/notification.wav')
+  audio.play().catch(e => console.log('Audio bloqueado:', e))
 }
 
 // ─── Toast global ──────────────────────────────────────────────────────────
