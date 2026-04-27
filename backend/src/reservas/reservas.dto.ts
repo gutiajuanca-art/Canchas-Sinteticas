@@ -32,4 +32,8 @@ export class CrearReservaDto {
   @IsOptional()
   @IsInt()
   user_id?: number;
+
+  @IsOptional()
+  @IsString()
+  comprobante_url?: string;
 }

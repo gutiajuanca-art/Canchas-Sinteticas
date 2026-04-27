@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { getDisponibilidad, crearReserva, getPublicConfig, marcarEfectivo, canjearPuntos } from '../lib/api'
+import { getDisponibilidad, crearReserva, getPublicConfig, marcarEfectivo, canjearPuntos, uploadComprobanteTemp } from '../lib/api'
 import yapeImg from '../yape/yape.png'
 
 const horaLabel = (h) => {
@@ -16,7 +16,6 @@ export default function Reserva() {
   const navigate = useNavigate()
   const fecha = searchParams.get('fecha')
 
-  // Soporte para ?horas=6,7,8 (multi) y ?hora=6 (legacy)
   const horasParam = searchParams.get('horas')
   const horaParam  = searchParams.get('hora')
   const horas = horasParam
@@ -32,16 +31,15 @@ export default function Reserva() {
   const [config, setConfig] = useState({})
   const [nombre, setNombre] = useState(clienteUser?.nombre || '')
   const [telefono, setTelefono] = useState(clienteUser?.celular || '')
-  const [loading, setLoading] = useState(false)
   const [loadingCancha, setLoadingCancha] = useState(true)
   const [error, setError] = useState('')
   const [step, setStep] = useState('form')
-  // Para multi-reserva guardamos la primera (para comprobante/efectivo)
   const [reservaCreada, setReservaCreada] = useState(null)
-  const [montoTotal, setMontoTotal] = useState(0)
   const [metodoPago, setMetodoPago] = useState('yape')
   const [loadingEfectivo, setLoadingEfectivo] = useState(false)
-  const markedEfectivoRef = useRef(false)
+  const [comprobanteFile, setComprobanteFile] = useState(null)
+  const [comprobantePreview, setComprobantePreview] = useState(null)
+  const [loadingYape, setLoadingYape] = useState(false)
   const [loadingCanje, setLoadingCanje] = useState(false)
   const puedeCanjer = horas.length === 1 && (clienteUser?.puntos || 0) >= 100
 
@@ -70,7 +68,6 @@ export default function Reserva() {
     : ''
 
   const getPrecioHora = (h) => {
-    // Use slot-specific price if available (from tarifas), otherwise fall back to config-based pricing
     const slot = slots.find(s => s.hora_inicio === h)
     if (slot?.precio !== undefined) return Number(slot.precio)
     const cambioPrecio = Number(config.hora_cambio_precio || 18)
@@ -80,7 +77,7 @@ export default function Reserva() {
 
   const precioEstimado = cancha ? horas.reduce((sum, h) => sum + getPrecioHora(h), 0) : 0
 
-  const handleCrearReserva = async () => {
+  const handleCrearReserva = () => {
     if (!nombre.trim() || !telefono.trim()) {
       setError('Por favor completa todos los campos')
       return
@@ -89,7 +86,20 @@ export default function Reserva() {
       setError('Ingresa un número de celular válido')
       return
     }
-    setLoading(true)
+    setError('')
+    setStep('pago')
+  }
+
+  const yapeNumero = config.yape_numero || cancha?.yape_numero || '—'
+  const yapeNombre = config.yape_nombre || 'Canchas Sintéticas'
+
+  const handleSelectEfectivo = () => {
+    setMetodoPago('efectivo')
+    setError('')
+  }
+
+  const handleEfectivo = async () => {
+    setLoadingEfectivo(true)
     setError('')
     try {
       const res = await crearReserva({
@@ -100,32 +110,39 @@ export default function Reserva() {
         slots: horas.map(h => ({ hora_inicio: h })),
         ...(clienteUser?.id ? { user_id: clienteUser.id } : {}),
       })
+      await marcarEfectivo(res.data.id)
       setReservaCreada(res.data)
-      setMontoTotal(precioEstimado)
-      setStep('pago')
+      setStep('efectivo_pendiente')
     } catch (err) {
-      const msg = err.response?.data?.message || 'Error al crear la reserva'
-      setError(Array.isArray(msg) ? msg.join(', ') : msg)
+      setError(err.response?.data?.message || 'Error al registrar la reserva')
     } finally {
-      setLoading(false)
+      setLoadingEfectivo(false)
     }
   }
 
-  const yapeNumero = config.yape_numero || cancha?.yape_numero || '—'
-  const yapeNombre = config.yape_nombre || 'Canchas Sintéticas'
-
-  const handleSelectEfectivo = async () => {
-    setMetodoPago('efectivo')
-    if (!markedEfectivoRef.current && reservaCreada) {
-      markedEfectivoRef.current = true
-      setLoadingEfectivo(true)
-      try { await marcarEfectivo(reservaCreada.id) } catch { /* idempotente */ }
-      finally { setLoadingEfectivo(false) }
+  const handleYapeConfirmar = async () => {
+    if (!comprobanteFile) { setError('Selecciona el comprobante de pago'); return }
+    setLoadingYape(true)
+    setError('')
+    try {
+      const fd = new FormData()
+      fd.append('comprobante', comprobanteFile)
+      const uploadRes = await uploadComprobanteTemp(fd)
+      const res = await crearReserva({
+        cancha_id: Number(canchaId),
+        cliente_nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        fecha,
+        slots: horas.map(h => ({ hora_inicio: h })),
+        ...(clienteUser?.id ? { user_id: clienteUser.id } : {}),
+        comprobante_url: uploadRes.data.url,
+      })
+      navigate(`/estado/${res.data.id}`)
+    } catch (err) {
+      setError(err.response?.data?.message || 'Error al procesar el pago')
+    } finally {
+      setLoadingYape(false)
     }
-  }
-
-  const handleEfectivo = () => {
-    setStep('efectivo_pendiente')
   }
 
   if (loadingCancha) return (
@@ -181,17 +198,15 @@ export default function Reserva() {
   }
 
   // ─── Paso 2: Instrucciones de pago ─────────────────────────────────────────
-  if (step === 'pago' && reservaCreada) {
-    const montoMostrar = montoTotal || Number(reservaCreada.monto)
+  if (step === 'pago') {
     return (
       <Layout title="Instrucciones de Pago">
         <div className="card mb-4 border-green-200 bg-green-50">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-2xl">✅</span>
-            <h2 className="font-bold text-green-800">¡Reserva{horas.length > 1 ? 's' : ''} Creada{horas.length > 1 ? 's' : ''}!</h2>
+            <h2 className="font-bold text-green-800">Datos confirmados</h2>
           </div>
           <div className="space-y-1 text-sm text-gray-700">
-            <p>📋 <strong>ID ref.:</strong> #{reservaCreada.id}</p>
             <p>🏟️ <strong>Cancha:</strong> {cancha?.nombre}</p>
             <p>📅 <strong>Fecha:</strong> {fechaLabel}</p>
             {horas.length === 1 ? (
@@ -199,13 +214,13 @@ export default function Reserva() {
             ) : (
               <p>🕐 <strong>Horarios:</strong> {horas.map(h => horaLabel(h)).join(', ')}</p>
             )}
-            <p>💰 <strong>Monto total:</strong> S/ {montoMostrar.toFixed(2)}</p>
+            <p>💰 <strong>Monto total:</strong> S/ {precioEstimado.toFixed(2)}</p>
           </div>
         </div>
 
         <div className="flex gap-2 mb-4">
           <button
-            onClick={() => setMetodoPago('yape')}
+            onClick={() => { setMetodoPago('yape'); setError('') }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm border-2 transition-all ${
               metodoPago === 'yape'
                 ? 'border-purple-500 bg-purple-50 text-purple-700 shadow-sm'
@@ -242,7 +257,7 @@ export default function Reserva() {
               <div className="space-y-2 text-sm text-gray-600">
                 <div className="flex items-start gap-2">
                   <span className="text-purple-500 font-bold mt-0.5">1.</span>
-                  <p>Abre tu app Yape y envía <strong>S/ {montoMostrar.toFixed(2)}</strong> al número de arriba</p>
+                  <p>Abre tu app Yape y envía <strong>S/ {precioEstimado.toFixed(2)}</strong> al número de arriba</p>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-purple-500 font-bold mt-0.5">2.</span>
@@ -250,12 +265,46 @@ export default function Reserva() {
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-purple-500 font-bold mt-0.5">3.</span>
-                  <p>Sube el comprobante en el siguiente paso para confirmar tu reserva</p>
+                  <p>Sube el comprobante aquí abajo para confirmar tu reserva</p>
                 </div>
               </div>
             </div>
-            <button onClick={() => navigate(`/comprobante/${reservaCreada.id}`)} className="btn-primary">
-              Subir Comprobante de Pago →
+
+            <div className="card mb-4">
+              <label className="label">📷 Foto del comprobante Yape</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={e => {
+                  const file = e.target.files?.[0]
+                  if (file) {
+                    setComprobanteFile(file)
+                    setComprobantePreview(URL.createObjectURL(file))
+                  }
+                }}
+                className="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100"
+              />
+              {comprobantePreview && (
+                <img
+                  src={comprobantePreview}
+                  alt="Comprobante"
+                  className="mt-3 rounded-xl max-h-48 object-contain w-full border border-gray-200"
+                />
+              )}
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm mb-4">
+                ⚠️ {error}
+              </div>
+            )}
+
+            <button
+              onClick={handleYapeConfirmar}
+              disabled={loadingYape || !comprobanteFile}
+              className="btn-primary"
+            >
+              {loadingYape ? 'Subiendo y registrando...' : 'Confirmar pago con Yape →'}
             </button>
           </>
         )}
@@ -291,16 +340,19 @@ export default function Reserva() {
               </div>
               <p className="text-sm text-gray-600 leading-relaxed">
                 Acércate a la recepción y realiza tu pago de{' '}
-                <strong className="text-gray-900">S/ {montoMostrar.toFixed(2)}</strong>{' '}
+                <strong className="text-gray-900">S/ {precioEstimado.toFixed(2)}</strong>{' '}
                 en efectivo. El encargado confirmará tu reserva en el momento.
               </p>
-              <div className="mt-3 flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg p-2.5">
-                <span>📋</span>
-                <span>Menciona tu ID: <strong className="text-gray-700">#{reservaCreada.id}</strong></span>
-              </div>
             </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm mb-4">
+                ⚠️ {error}
+              </div>
+            )}
+
             <button onClick={handleEfectivo} disabled={loadingEfectivo} className="btn-primary">
-              {loadingEfectivo ? 'Registrando...' : 'Ver Estado de Reserva →'}
+              {loadingEfectivo ? 'Registrando reserva...' : 'Confirmar pago en efectivo →'}
             </button>
           </>
         )}
@@ -368,9 +420,7 @@ export default function Reserva() {
                   user_id: clienteUser.id,
                 })
                 await canjearPuntos(resReserva.data.id)
-                setReservaCreada({ ...resReserva.data, monto: 0 })
-                setMontoTotal(0)
-                setStep('pago')
+                navigate(`/estado/${resReserva.data.id}`)
               } catch (err) {
                 const msg = err.response?.data?.message
                 setError(Array.isArray(msg) ? msg.join(', ') : msg || 'Error al canjear')
@@ -419,12 +469,10 @@ export default function Reserva() {
 
         <button
           onClick={handleCrearReserva}
-          disabled={loading || !nombre || !telefono}
+          disabled={!nombre || !telefono}
           className="btn-primary"
         >
-          {loading
-            ? `Creando reserva${horas.length > 1 ? 's' : ''}...`
-            : `Reservar${horas.length > 1 ? ` ${horas.length} horas` : ''} y Ver Instrucciones de Pago →`}
+          {`Continuar con el Pago${horas.length > 1 ? ` (${horas.length} horas)` : ''} →`}
         </button>
       </div>
     </Layout>

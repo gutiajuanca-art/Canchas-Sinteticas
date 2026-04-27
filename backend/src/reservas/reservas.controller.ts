@@ -63,6 +63,14 @@ export class ReservasController {
     return this.reservasService.misReservas(telefono);
   }
 
+  // ─── Público: subir comprobante antes de crear reserva ──────────────────
+  @Post('upload-comprobante')
+  @UseInterceptors(FileInterceptor('comprobante', multerConfig))
+  async uploadComprobanteTemp(@UploadedFile() file: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No se recibió ningún archivo');
+    return { url: `/uploads/${file.filename}` };
+  }
+
   // ─── Público: crear reserva ──────────────────────────────────────────────
   @Post()
   crear(@Body() dto: CrearReservaDto) {

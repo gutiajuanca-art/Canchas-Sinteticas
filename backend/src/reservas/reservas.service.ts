@@ -86,6 +86,8 @@ export class ReservasService {
     const hora_inicio = slotsOrdenados[0].hora_inicio;
     const hora_fin = slotsOrdenados[slotsOrdenados.length - 1].hora_inicio + 1;
 
+    const estadoInicial = dto.comprobante_url ? 'validando' : 'pendiente_pago';
+
     const reserva = await this.prisma.reserva.create({
       data: {
         cancha_id,
@@ -94,10 +96,11 @@ export class ReservasService {
         fecha: fechaDate,
         hora_inicio,
         hora_fin,
-        estado: 'pendiente_pago',
+        estado: estadoInicial,
         monto: montoTotal,
         slots: slotsConPrecio,
         ...(dto.user_id ? { user_id: dto.user_id } : {}),
+        ...(dto.comprobante_url ? { comprobante_url: dto.comprobante_url } : {}),
       },
       include: { cancha: true },
     });

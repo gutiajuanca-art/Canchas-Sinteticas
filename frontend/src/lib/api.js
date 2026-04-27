@@ -77,6 +77,10 @@ export const subirComprobante = (id, formData) =>
   api.post(`/reservas/${id}/comprobante`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
+export const uploadComprobanteTemp = (formData) =>
+  api.post('/reservas/upload-comprobante', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
 
 // ─── Reservas (admin) ──────────────────────────────────────────────────────
 export const getTodasReservas = (params = {}) =>
