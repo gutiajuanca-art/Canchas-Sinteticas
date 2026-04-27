@@ -947,7 +947,7 @@ function SeccionConfig({ showNotification }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
-    negocio_nombre: '', yape_numero: '', yape_nombre: '', negocio_logo: '',
+    negocio_nombre: '', negocio_ubicacion: '', yape_numero: '', yape_nombre: '', negocio_logo: '',
     precio_diurno: '', precio_nocturno: '', hora_cambio_precio: '',
   })
   const [passForm, setPassForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
@@ -965,6 +965,7 @@ function SeccionConfig({ showNotification }) {
         setConfig(map)
         setForm({
           negocio_nombre:     map.negocio_nombre     || '',
+          negocio_ubicacion:  map.negocio_ubicacion  || '',
           yape_numero:        map.yape_numero        || '',
           yape_nombre:        map.yape_nombre        || '',
           negocio_logo:       map.negocio_logo       || '',
@@ -996,9 +997,10 @@ function SeccionConfig({ showNotification }) {
     setSaving(true)
     try {
       const updates = [
-        updateConfig('negocio_nombre', form.negocio_nombre),
-        updateConfig('yape_numero',    form.yape_numero),
-        updateConfig('yape_nombre',    form.yape_nombre),
+        updateConfig('negocio_nombre',    form.negocio_nombre),
+        updateConfig('negocio_ubicacion', form.negocio_ubicacion),
+        updateConfig('yape_numero',       form.yape_numero),
+        updateConfig('yape_nombre',       form.yape_nombre),
       ]
       if (form.precio_diurno)      updates.push(updateConfig('precio_diurno',      form.precio_diurno))
       if (form.precio_nocturno)    updates.push(updateConfig('precio_nocturno',    form.precio_nocturno))
@@ -1063,6 +1065,10 @@ function SeccionConfig({ showNotification }) {
           <div>
             <label className="label">Nombre del negocio</label>
             <input className="input" value={form.negocio_nombre} onChange={e => setForm(f => ({ ...f, negocio_nombre: e.target.value }))} placeholder="Canchas Sintéticas Rodosys" />
+          </div>
+          <div>
+            <label className="label">📍 Ubicación</label>
+            <input className="input" value={form.negocio_ubicacion} onChange={e => setForm(f => ({ ...f, negocio_ubicacion: e.target.value }))} placeholder="CP. Ivochote-Echarate" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -1708,12 +1714,13 @@ export default function AdminPanel() {
 
       {/* Nav secciones */}
       <div className="bg-white border-b sticky top-[72px] z-30">
-        <div className="max-w-4xl mx-auto px-4 flex gap-1">
+        <div className="max-w-4xl mx-auto px-4 flex gap-1 overflow-x-auto"
+             style={{ scrollbarWidth: 'none' }}>
           {NAV_TABS.map(tab => (
             <button
               key={tab.id}
               onClick={() => setSeccion(tab.id)}
-              className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors ${
+              className={`shrink-0 px-4 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
                 seccion === tab.id
                   ? 'border-green-600 text-green-700'
                   : 'border-transparent text-gray-500 hover:text-gray-700'

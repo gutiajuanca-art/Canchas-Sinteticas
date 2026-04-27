@@ -153,8 +153,9 @@ export default function Home() {
     navigate(`/horarios/${canchaId}?fecha=${fecha}`)
   }
 
-  const negocioNombre = configData.negocio_nombre || 'Canchas Sintéticas'
-  const negocioLogo   = configData.negocio_logo   || ''
+  const negocioNombre    = configData.negocio_nombre    || 'Canchas Sintéticas'
+  const negocioUbicacion = configData.negocio_ubicacion || ''
+  const negocioLogo      = configData.negocio_logo      || ''
   const yapeNumero    = configData.yape_numero || ''
   const negocioTel    = configData.negocio_telefono || configData.yape_numero || ''
   const whatsappText  = encodeURIComponent(
@@ -212,6 +213,9 @@ export default function Home() {
           {negocioNombre}
         </p>
         <h2 className="text-xl font-semibold mb-1 text-green-50">Reserva tu Cancha</h2>
+        {negocioUbicacion && (
+          <p className="text-green-100 text-sm font-medium">📍 {negocioUbicacion}</p>
+        )}
         <p className="text-green-100 text-sm">Selecciona fecha y horario desde tu celular</p>
 
         {/* Botón compartir WhatsApp */}

@@ -4,7 +4,7 @@ import * as bcryptjs from 'bcryptjs';
 
 const PUBLIC_KEYS = [
   'yape_numero', 'yape_nombre', 'negocio_nombre', 'negocio_logo',
-  'negocio_telefono', 'tema_activo',
+  'negocio_telefono', 'negocio_ubicacion', 'tema_activo',
   'precio_diurno', 'precio_nocturno', 'hora_cambio_precio',
 ];
 
