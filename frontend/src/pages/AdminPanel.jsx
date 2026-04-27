@@ -1649,13 +1649,20 @@ export default function AdminPanel() {
   const { canInstall, install, isIOS } = usePwaInstall()
   const [showIosHint, setShowIosHint] = useState(false)
   const notifiedRef = useRef(null)
-  const soundEnabledRef = useRef(false)
-  const [soundEnabled, setSoundEnabled] = useState(false)
+  const soundEnabledRef = useRef(localStorage.getItem('admin_sound') === '1')
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('admin_sound') === '1')
 
   const handleEnableSound = () => {
-    playNotificationSound()
-    soundEnabledRef.current = true
-    setSoundEnabled(true)
+    if (soundEnabledRef.current) {
+      soundEnabledRef.current = false
+      setSoundEnabled(false)
+      localStorage.removeItem('admin_sound')
+    } else {
+      playNotificationSound()
+      soundEnabledRef.current = true
+      setSoundEnabled(true)
+      localStorage.setItem('admin_sound', '1')
+    }
   }
 
   const showNotification = useCallback((msg, type = 'success') => {
