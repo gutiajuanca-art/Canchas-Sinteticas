@@ -107,8 +107,15 @@ export class ReservasController {
   listarTodas(
     @Query('estado') estado?: string,
     @Query('fecha') fecha?: string,
+    @Query('soloFuturas') soloFuturas?: string,
+    @Query('historial') historial?: string,
   ) {
-    return this.reservasService.listarTodas({ estado, fecha });
+    return this.reservasService.listarTodas({
+      estado,
+      fecha,
+      soloFuturas: soloFuturas === 'true',
+      soloPassadas: historial === 'true',
+    });
   }
 
   // ─── Admin: aprobar ──────────────────────────────────────────────────────

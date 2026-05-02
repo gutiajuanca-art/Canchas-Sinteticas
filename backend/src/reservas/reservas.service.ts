@@ -117,14 +117,33 @@ export class ReservasService {
     return reserva;
   }
 
-  async listarTodas(filtros?: { estado?: string; fecha?: string }) {
+  async listarTodas(filtros?: { estado?: string; fecha?: string; soloFuturas?: boolean; soloPassadas?: boolean }) {
     const where: any = {};
     if (filtros?.estado) where.estado = filtros.estado;
+
+    const peruTime   = new Date(Date.now() - 5 * 60 * 60 * 1000);
+    const horaActual = peruTime.getUTCHours();
+    const hoyPeru    = new Date(Date.UTC(peruTime.getUTCFullYear(), peruTime.getUTCMonth(), peruTime.getUTCDate()));
+    const manyanaPeru = new Date(hoyPeru.getTime() + 24 * 60 * 60 * 1000);
+
     if (filtros?.fecha) {
       const [year, month, day] = filtros.fecha.split('-').map(Number);
       const inicio = new Date(Date.UTC(year, month - 1, day));
       const fin    = new Date(Date.UTC(year, month - 1, day + 1));
       where.fecha = { gte: inicio, lt: fin };
+      if (filtros.soloFuturas && inicio.getTime() === hoyPeru.getTime()) {
+        where.hora_fin = { gt: horaActual };
+      }
+    } else if (filtros?.soloFuturas) {
+      where.OR = [
+        { fecha: { gte: manyanaPeru } },
+        { fecha: { gte: hoyPeru, lt: manyanaPeru }, hora_fin: { gt: horaActual } },
+      ];
+    } else if (filtros?.soloPassadas) {
+      where.OR = [
+        { fecha: { lt: hoyPeru } },
+        { fecha: { gte: hoyPeru, lt: manyanaPeru }, hora_fin: { lte: horaActual } },
+      ];
     }
 
     return this.prisma.reserva.findMany({

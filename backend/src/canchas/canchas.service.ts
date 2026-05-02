@@ -124,7 +124,24 @@ export class CanchasService {
       };
     });
 
-    return { cancha, fecha, slots };
+    const peruTime = new Date(Date.now() - 5 * 60 * 60 * 1000);
+    const hoyPeruStr = [
+      peruTime.getUTCFullYear(),
+      String(peruTime.getUTCMonth() + 1).padStart(2, '0'),
+      String(peruTime.getUTCDate()).padStart(2, '0'),
+    ].join('-');
+    const isToday = fecha === hoyPeruStr;
+
+    let slotsFiltrados = slots;
+    if (isToday) {
+      const cfgAnticipacion = await this.prisma.configuracion.findUnique({ where: { clave: 'minutos_anticipacion' } });
+      const minutosAnticipacion = cfgAnticipacion ? parseInt(cfgAnticipacion.valor, 10) : 30;
+      const minutosActuales = peruTime.getUTCHours() * 60 + peruTime.getUTCMinutes();
+      const umbral = minutosActuales - minutosAnticipacion;
+      slotsFiltrados = slots.filter((s) => s.hora_inicio * 60 >= umbral);
+    }
+
+    return { cancha, fecha, slots: slotsFiltrados };
   }
 
   async getMatrizDisponibilidad(fecha: string) {

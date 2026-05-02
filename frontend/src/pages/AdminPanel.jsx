@@ -53,17 +53,18 @@ function Toast({ notification }) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 const TABS = [
-  { id: 'hoy',        label: 'Hoy',           estado: null,                 usaFecha: true,  esRechazadas: false },
-  { id: 'confirmadas',label: 'Confirmadas',    estado: 'confirmada',         usaFecha: true,  esRechazadas: false },
-  { id: 'todas',      label: 'Todas',          estado: null,                 usaFecha: false, esRechazadas: false },
-  { id: 'efectivo',   label: '💵 Por cobrar',  estado: 'pendiente_efectivo', usaFecha: false, esRechazadas: false },
-  { id: 'validando',  label: 'Validando',      estado: 'validando',          usaFecha: false, esRechazadas: false },
-  { id: 'pendientes', label: 'Pendientes',     estado: 'pendiente_pago',     usaFecha: false, esRechazadas: false },
-  { id: 'rechazadas', label: 'Rechazadas',     estado: 'rechazada',          usaFecha: false, esRechazadas: true  },
+  { id: 'hoy',        label: 'Hoy',           estado: null,                 usaFecha: true,  esRechazadas: false, soloFuturas: true,  esHistorial: false },
+  { id: 'confirmadas',label: 'Confirmadas',    estado: 'confirmada',         usaFecha: true,  esRechazadas: false, soloFuturas: true,  esHistorial: false },
+  { id: 'todas',      label: 'Todas',          estado: null,                 usaFecha: false, esRechazadas: false, soloFuturas: true,  esHistorial: false },
+  { id: 'efectivo',   label: '💵 Por cobrar',  estado: 'pendiente_efectivo', usaFecha: false, esRechazadas: false, soloFuturas: true,  esHistorial: false },
+  { id: 'validando',  label: 'Validando',      estado: 'validando',          usaFecha: false, esRechazadas: false, soloFuturas: true,  esHistorial: false },
+  { id: 'pendientes', label: 'Pendientes',     estado: 'pendiente_pago',     usaFecha: false, esRechazadas: false, soloFuturas: true,  esHistorial: false },
+  { id: 'rechazadas', label: 'Rechazadas',     estado: 'rechazada',          usaFecha: false, esRechazadas: true,  soloFuturas: false, esHistorial: false },
+  { id: 'historial',  label: '📋 Historial',   estado: null,                 usaFecha: false, esRechazadas: false, soloFuturas: false, esHistorial: true  },
 ]
 
-// Tabs visibles en la vista principal (sin rechazadas)
-const TABS_ACTIVOS = TABS.filter(t => !t.esRechazadas)
+// Tabs visibles en la vista principal (sin rechazadas ni historial)
+const TABS_ACTIVOS = TABS.filter(t => !t.esRechazadas && !t.esHistorial)
 
 function ReservaCard({ reserva, onAprobar, onRechazar, onEliminar, loadingId }) {
   const [open, setOpen] = useState(false)
@@ -272,6 +273,8 @@ function SeccionReservas({ showNotification }) {
     const params = {}
     if (tab?.estado) params.estado = tab.estado
     if (tab?.usaFecha && selectedDate) params.fecha = selectedDate
+    if (tab?.soloFuturas) params.soloFuturas = 'true'
+    if (tab?.esHistorial) params.historial = 'true'
     return params
   }, [activeTab, selectedDate])
 
@@ -411,6 +414,16 @@ function SeccionReservas({ showNotification }) {
           }`}
         >
           🗑️ Rechazadas
+        </button>
+        <button
+          onClick={() => setActiveTab('historial')}
+          className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+            activeTab === 'historial'
+              ? 'bg-slate-600 text-white'
+              : 'bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          📋 Historial
         </button>
       </div>
 
@@ -948,7 +961,7 @@ function SeccionConfig({ showNotification }) {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
     negocio_nombre: '', negocio_ubicacion: '', yape_numero: '', yape_nombre: '', negocio_logo: '',
-    precio_diurno: '', precio_nocturno: '', hora_cambio_precio: '',
+    precio_diurno: '', precio_nocturno: '', hora_cambio_precio: '', minutos_anticipacion: '30',
   })
   const [passForm, setPassForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [savingPass, setSavingPass] = useState(false)
@@ -964,14 +977,15 @@ function SeccionConfig({ showNotification }) {
         res.data.forEach(e => { map[e.clave] = e.valor })
         setConfig(map)
         setForm({
-          negocio_nombre:     map.negocio_nombre     || '',
-          negocio_ubicacion:  map.negocio_ubicacion  || '',
-          yape_numero:        map.yape_numero        || '',
-          yape_nombre:        map.yape_nombre        || '',
-          negocio_logo:       map.negocio_logo       || '',
-          precio_diurno:      map.precio_diurno      || '',
-          precio_nocturno:    map.precio_nocturno    || '',
-          hora_cambio_precio: map.hora_cambio_precio || '18',
+          negocio_nombre:       map.negocio_nombre       || '',
+          negocio_ubicacion:    map.negocio_ubicacion    || '',
+          yape_numero:          map.yape_numero          || '',
+          yape_nombre:          map.yape_nombre          || '',
+          negocio_logo:         map.negocio_logo         || '',
+          precio_diurno:        map.precio_diurno        || '',
+          precio_nocturno:      map.precio_nocturno      || '',
+          hora_cambio_precio:   map.hora_cambio_precio   || '18',
+          minutos_anticipacion: map.minutos_anticipacion || '30',
         })
         setTema(map.tema_activo || 'verde')
       })
@@ -1002,9 +1016,10 @@ function SeccionConfig({ showNotification }) {
         updateConfig('yape_numero',       form.yape_numero),
         updateConfig('yape_nombre',       form.yape_nombre),
       ]
-      if (form.precio_diurno)      updates.push(updateConfig('precio_diurno',      form.precio_diurno))
-      if (form.precio_nocturno)    updates.push(updateConfig('precio_nocturno',    form.precio_nocturno))
-      if (form.hora_cambio_precio) updates.push(updateConfig('hora_cambio_precio', form.hora_cambio_precio))
+      if (form.precio_diurno)        updates.push(updateConfig('precio_diurno',        form.precio_diurno))
+      if (form.precio_nocturno)      updates.push(updateConfig('precio_nocturno',      form.precio_nocturno))
+      if (form.hora_cambio_precio)   updates.push(updateConfig('hora_cambio_precio',   form.hora_cambio_precio))
+      if (form.minutos_anticipacion) updates.push(updateConfig('minutos_anticipacion', form.minutos_anticipacion))
       await Promise.all(updates)
       showNotification('✅ Configuración guardada')
     } catch {
@@ -1099,6 +1114,18 @@ function SeccionConfig({ showNotification }) {
                 <label className="label">Hora de cambio</label>
                 <input className="input" type="number" min="0" max="23" value={form.hora_cambio_precio} onChange={e => setForm(f => ({ ...f, hora_cambio_precio: e.target.value }))} placeholder="18" />
                 <p className="text-xs text-gray-400 mt-1">En formato 24h</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Reservas */}
+          <div className="pt-2 border-t border-gray-100">
+            <p className="text-sm font-semibold text-gray-700 mb-3">⏱️ Reservas</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label">Minutos de anticipación</label>
+                <input className="input" type="number" min="0" max="120" value={form.minutos_anticipacion} onChange={e => setForm(f => ({ ...f, minutos_anticipacion: e.target.value }))} placeholder="30" />
+                <p className="text-xs text-gray-400 mt-1">Mín. para reservar hoy (default 30)</p>
               </div>
             </div>
           </div>
