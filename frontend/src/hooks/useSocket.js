@@ -50,3 +50,14 @@ export function useReservaStatus(reservaId, onUpdate) {
     return () => socket.off(event, onUpdate)
   }, [reservaId, onUpdate])
 }
+
+// Une al cliente a la sala admin y se mantiene unido tras reconexiones
+export function useAdminRoom() {
+  useEffect(() => {
+    const socket = getSocket()
+    const join = () => socket.emit('join_admin')
+    socket.on('connect', join)
+    if (socket.connected) join()
+    return () => socket.off('connect', join)
+  }, [])
+}

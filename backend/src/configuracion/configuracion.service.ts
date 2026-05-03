@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 import * as bcryptjs from 'bcryptjs';
 
 const PUBLIC_KEYS = [
@@ -8,15 +9,24 @@ const PUBLIC_KEYS = [
   'precio_diurno', 'precio_nocturno', 'hora_cambio_precio',
 ];
 
+const CACHE_CONFIG_PUBLIC = 'config:public';
+const CACHE_CONFIG_ANTICIPACION = 'config:minutos_anticipacion';
+const TTL_CONFIG = 300; // 5 minutos
+
 @Injectable()
 export class ConfiguracionService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+  ) {}
 
   async getPublic(): Promise<{ clave: string; valor: string }[]> {
-    return this.prisma.configuracion.findMany({
-      where: { clave: { in: PUBLIC_KEYS } },
-      select: { clave: true, valor: true },
-    });
+    return this.redis.cached(CACHE_CONFIG_PUBLIC, TTL_CONFIG, () =>
+      this.prisma.configuracion.findMany({
+        where: { clave: { in: PUBLIC_KEYS } },
+        select: { clave: true, valor: true },
+      }),
+    );
   }
 
   async getAll(): Promise<{ clave: string; valor: string; descripcion: string | null }[]> {
@@ -32,12 +42,16 @@ export class ConfiguracionService {
     if (clave === 'admin_password') {
       throw new BadRequestException('Usa el endpoint /config/password para cambiar la contraseña');
     }
-    return this.prisma.configuracion.upsert({
+    const result = await this.prisma.configuracion.upsert({
       where: { clave },
       update: { valor },
       create: { clave, valor },
       select: { clave: true, valor: true, descripcion: true },
     });
+    // Invalida caché de config pública y la anticipación si aplica
+    await this.redis.del(CACHE_CONFIG_PUBLIC);
+    if (clave === 'minutos_anticipacion') await this.redis.del(CACHE_CONFIG_ANTICIPACION);
+    return result;
   }
 
   async changePassword(currentPassword: string, newPassword: string, confirmPassword: string) {

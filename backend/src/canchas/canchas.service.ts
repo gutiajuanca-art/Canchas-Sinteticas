@@ -1,15 +1,29 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
+
+const CACHE_CANCHAS_ACTIVAS = 'canchas:activas';
+const TTL_CANCHAS = 300;   // 5 minutos — cambian raramente
+const TTL_DISP = 60;       // 60 s   — invalidado activamente al cambiar reservas
+const TTL_MATRIZ = 60;     // 60 s
+
+const keyDisp = (canchaId: number, fecha: string) => `disp:${canchaId}:${fecha}`;
+const keyMatriz = (fecha: string) => `matriz:${fecha}`;
 
 @Injectable()
 export class CanchasService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+  ) {}
 
   async findAll() {
-    return this.prisma.cancha.findMany({
-      where: { activa: true },
-      orderBy: { id: 'asc' },
-    });
+    return this.redis.cached(CACHE_CANCHAS_ACTIVAS, TTL_CANCHAS, () =>
+      this.prisma.cancha.findMany({
+        where: { activa: true },
+        orderBy: { id: 'asc' },
+      }),
+    );
   }
 
   async findAllAdmin() {
@@ -37,7 +51,9 @@ export class CanchasService {
     hora_inicio?: number;
     hora_fin?: number;
   }) {
-    return this.prisma.cancha.create({ data: data as any });
+    const result = await this.prisma.cancha.create({ data: data as any });
+    await this.redis.del(CACHE_CANCHAS_ACTIVAS);
+    return result;
   }
 
   async actualizar(
@@ -56,15 +72,19 @@ export class CanchasService {
     },
   ) {
     await this.findOne(id);
-    return this.prisma.cancha.update({ where: { id }, data: data as any });
+    const result = await this.prisma.cancha.update({ where: { id }, data: data as any });
+    await this.redis.del(CACHE_CANCHAS_ACTIVAS);
+    return result;
   }
 
   async toggleActiva(id: number) {
     const cancha = await this.findOne(id);
-    return this.prisma.cancha.update({
+    const result = await this.prisma.cancha.update({
       where: { id },
       data: { activa: !cancha.activa },
     });
+    await this.redis.del(CACHE_CANCHAS_ACTIVAS);
+    return result;
   }
 
   // ─── Precio de un slot según tarifas ─────────────────────────────────────
@@ -81,49 +101,8 @@ export class CanchasService {
   }
 
   async getDisponibilidad(canchaId: number, fecha: string) {
-    const cancha = await this.prisma.cancha.findUnique({
-      where: { id: canchaId },
-      include: { tarifas: { where: { activa: true }, orderBy: { hora_inicio: 'asc' } } },
-    });
-    if (!cancha) throw new NotFoundException('Cancha no encontrada');
-
-    const horaInicio = (cancha as any).hora_inicio ?? 6;
-    const horaFin    = (cancha as any).hora_fin    ?? 23;
-    const cantidad   = horaFin - horaInicio;
-    const todosLosSlots = Array.from({ length: cantidad }, (_, i) => i + horaInicio);
-
-    const fechaDate = new Date(fecha + 'T00:00:00.000Z');
-    const reservasOcupadas = await this.prisma.reserva.findMany({
-      where: {
-        cancha_id: canchaId,
-        fecha: fechaDate,
-        estado: { in: ['confirmada', 'validando', 'pendiente_pago'] },
-      },
-      select: { hora_inicio: true, hora_fin: true, slots: true },
-    });
-
-    const horasOcupadas = new Set<number>();
-    for (const r of reservasOcupadas) {
-      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
-      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
-      for (const s of rangos) {
-        for (let h = s.hora_inicio; h < s.hora_fin; h++) horasOcupadas.add(h);
-      }
-    }
-
-    const tarifas = (cancha as any).tarifas || [];
-    const slots = todosLosSlots.map((hora) => {
-      const { precio, label } = this.precioParaHora(hora, tarifas, cancha.precio_por_hora);
-      return {
-        hora_inicio: hora,
-        hora_fin: hora + 1,
-        disponible: !horasOcupadas.has(hora),
-        label: `${hora}:00 - ${hora + 1}:00`,
-        precio,
-        tarifa_label: label,
-      };
-    });
-
+    // Para "hoy" no cacheamos la respuesta completa porque depende de la hora actual.
+    // Para fechas futuras sí cacheamos: no cambian hasta que haya una nueva reserva.
     const peruTime = new Date(Date.now() - 5 * 60 * 60 * 1000);
     const hoyPeruStr = [
       peruTime.getUTCFullYear(),
@@ -132,19 +111,76 @@ export class CanchasService {
     ].join('-');
     const isToday = fecha === hoyPeruStr;
 
-    let slotsFiltrados = slots;
-    if (isToday) {
-      const cfgAnticipacion = await this.prisma.configuracion.findUnique({ where: { clave: 'minutos_anticipacion' } });
-      const minutosAnticipacion = cfgAnticipacion ? parseInt(cfgAnticipacion.valor, 10) : 30;
-      const minutosActuales = peruTime.getUTCHours() * 60 + peruTime.getUTCMinutes();
-      const umbral = minutosActuales - minutosAnticipacion;
-      slotsFiltrados = slots.filter((s) => s.hora_inicio * 60 >= umbral);
-    }
+    const computar = async () => {
+      const cancha = await this.prisma.cancha.findUnique({
+        where: { id: canchaId },
+        include: { tarifas: { where: { activa: true }, orderBy: { hora_inicio: 'asc' } } },
+      });
+      if (!cancha) throw new NotFoundException('Cancha no encontrada');
 
-    return { cancha, fecha, slots: slotsFiltrados };
+      const horaInicio = (cancha as any).hora_inicio ?? 6;
+      const horaFin    = (cancha as any).hora_fin    ?? 23;
+      const todosLosSlots = Array.from({ length: horaFin - horaInicio }, (_, i) => i + horaInicio);
+
+      const fechaDate = new Date(fecha + 'T00:00:00.000Z');
+      const reservasOcupadas = await this.prisma.reserva.findMany({
+        where: {
+          cancha_id: canchaId,
+          fecha: fechaDate,
+          estado: { in: ['confirmada', 'validando', 'pendiente_pago'] },
+        },
+        select: { hora_inicio: true, hora_fin: true, slots: true },
+      });
+
+      const horasOcupadas = new Set<number>();
+      for (const r of reservasOcupadas) {
+        const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+        const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+        for (const s of rangos) {
+          for (let h = s.hora_inicio; h < s.hora_fin; h++) horasOcupadas.add(h);
+        }
+      }
+
+      const tarifas = (cancha as any).tarifas || [];
+      const slots = todosLosSlots.map((hora) => {
+        const { precio, label } = this.precioParaHora(hora, tarifas, cancha.precio_por_hora);
+        return {
+          hora_inicio: hora,
+          hora_fin: hora + 1,
+          disponible: !horasOcupadas.has(hora),
+          label: `${hora}:00 - ${hora + 1}:00`,
+          precio,
+          tarifa_label: label,
+        };
+      });
+
+      if (isToday) {
+        const minutosAnticipacion = await this.redis.cached(
+          'config:minutos_anticipacion',
+          300,
+          async () => {
+            const cfg = await this.prisma.configuracion.findUnique({ where: { clave: 'minutos_anticipacion' } });
+            return cfg ? parseInt(cfg.valor, 10) : 30;
+          },
+        );
+        const minutosActuales = peruTime.getUTCHours() * 60 + peruTime.getUTCMinutes();
+        const umbral = minutosActuales - minutosAnticipacion;
+        return { cancha, fecha, slots: slots.filter((s) => s.hora_inicio * 60 >= umbral) };
+      }
+
+      return { cancha, fecha, slots };
+    };
+
+    // Fechas futuras: cachear; "hoy": siempre calcular (cambia minuto a minuto)
+    if (isToday) return computar();
+    return this.redis.cached(keyDisp(canchaId, fecha), TTL_DISP, computar);
   }
 
   async getMatrizDisponibilidad(fecha: string) {
+    return this.redis.cached(keyMatriz(fecha), TTL_MATRIZ, () => this._computarMatriz(fecha));
+  }
+
+  private async _computarMatriz(fecha: string) {
     const canchas = await this.prisma.cancha.findMany({
       where: { activa: true },
       orderBy: { id: 'asc' },

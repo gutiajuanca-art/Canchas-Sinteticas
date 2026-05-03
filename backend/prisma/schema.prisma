@@ -40,6 +40,7 @@ model TarifaHoraria {
   activa      Boolean  @default(true)
   cancha      Cancha   @relation(fields: [canchaId], references: [id], onDelete: Cascade)
 
+  @@index([canchaId])
   @@map("tarifas_horarias")
 }
 
@@ -69,6 +70,7 @@ model PuntosHistorial {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id])
 
+  @@index([userId])
   @@map("puntos_historial")
 }
 
@@ -96,6 +98,8 @@ model Reserva {
   @@index([hora_inicio])
   @@index([cancha_id, fecha])
   @@index([telefono])
+  @@index([estado])
+  @@index([user_id])
   @@map("reservas")
 }
 
@@ -117,6 +121,7 @@ model PushSubscription {
   isAdmin    Boolean  @default(false)
   created_at DateTime @default(now())
 
+  @@index([isAdmin])
   @@map("push_subscriptions")
 }
 

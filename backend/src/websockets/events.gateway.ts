@@ -7,6 +7,8 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
+const ADMIN_ROOM = 'admin_room';
+
 @WebSocketGateway({
   cors: {
     origin: '*',
@@ -37,31 +39,38 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     client.emit('joined', { room });
   }
 
+  // Los paneles admin se unen a esta sala para recibir solo eventos de gestión
+  @SubscribeMessage('join_admin')
+  handleJoinAdmin(client: Socket) {
+    client.join(ADMIN_ROOM);
+    client.emit('joined_admin', {});
+  }
+
   emitReservaCreada(reserva: any) {
     const room = `cancha_${reserva.cancha_id}_${reserva.fecha.toISOString().split('T')[0]}`;
     this.server.to(room).emit('reserva_creada', reserva);
-    this.server.emit('admin_reserva_creada', reserva);
+    // Solo admins reciben el evento de gestión
+    this.server.to(ADMIN_ROOM).emit('admin_reserva_creada', reserva);
   }
 
   emitReservaConfirmada(reserva: any) {
     const room = `cancha_${reserva.cancha_id}_${reserva.fecha.toISOString().split('T')[0]}`;
-    // Emitir a sala de cancha (horario se bloquea para todos)
     this.server.to(room).emit('reserva_confirmada', reserva);
-    // Emitir a todos los admins
-    this.server.emit('admin_reserva_confirmada', reserva);
-    // Emitir al cliente específico por ID de reserva
+    this.server.to(ADMIN_ROOM).emit('admin_reserva_confirmada', reserva);
+    // El cliente que hizo la reserva escucha su ID específico — sigue siendo broadcast
+    // porque no sabemos qué socket corresponde a ese cliente
     this.server.emit(`reserva_${reserva.id}_actualizada`, reserva);
   }
 
   emitReservaRechazada(reserva: any) {
     const room = `cancha_${reserva.cancha_id}_${reserva.fecha.toISOString().split('T')[0]}`;
     this.server.to(room).emit('reserva_rechazada', reserva);
-    this.server.emit('admin_reserva_rechazada', reserva);
+    this.server.to(ADMIN_ROOM).emit('admin_reserva_rechazada', reserva);
     this.server.emit(`reserva_${reserva.id}_actualizada`, reserva);
   }
 
   emitReservaActualizada(reserva: any) {
-    this.server.emit('admin_reserva_actualizada', reserva);
+    this.server.to(ADMIN_ROOM).emit('admin_reserva_actualizada', reserva);
     this.server.emit(`reserva_${reserva.id}_actualizada`, reserva);
   }
 }

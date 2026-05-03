@@ -4,7 +4,9 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 import { EventsGateway } from '../websockets/events.gateway';
 import { PushService } from '../push/push.service';
 import { CrearReservaDto } from './reservas.dto';
@@ -13,9 +15,16 @@ import { CrearReservaDto } from './reservas.dto';
 export class ReservasService {
   constructor(
     private prisma: PrismaService,
+    private redis: RedisService,
     private eventsGateway: EventsGateway,
     private pushService: PushService,
   ) {}
+
+  // Invalida las claves de disponibilidad afectadas por un cambio de reserva
+  private invalidarDisp(cancha_id: number, fecha: Date): void {
+    const fechaStr = fecha.toISOString().split('T')[0];
+    this.redis.del(`disp:${cancha_id}:${fechaStr}`, `matriz:${fechaStr}`);
+  }
 
   private precioParaSlot(
     horaInicio: number,
@@ -35,6 +44,7 @@ export class ReservasService {
 
     if (!slots || slots.length === 0) throw new BadRequestException('Debes seleccionar al menos un horario');
 
+    // Datos estáticos: leídos fuera de la transacción (no cambian con frecuencia)
     const [cancha, cfgDiurno, cfgNocturno, cfgCambio] = await Promise.all([
       this.prisma.cancha.findUnique({
         where: { id: cancha_id },
@@ -55,28 +65,6 @@ export class ReservasService {
 
     const slotsOrdenados = [...slots].sort((a, b) => a.hora_inicio - b.hora_inicio);
 
-    // Verificar conflictos usando los slots exactos (no el rango hora_inicio..hora_fin)
-    const reservasActivas = await this.prisma.reserva.findMany({
-      where: { cancha_id, fecha: fechaDate, estado: { in: ['confirmada', 'validando', 'pendiente_pago'] } },
-      select: { hora_inicio: true, hora_fin: true, slots: true },
-    });
-    const horasOcupadas = new Set<number>();
-    for (const r of reservasActivas) {
-      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
-      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
-      for (const s of rangos) {
-        for (let h = s.hora_inicio; h < s.hora_fin; h++) horasOcupadas.add(h);
-      }
-    }
-    for (const slot of slotsOrdenados) {
-      if (horasOcupadas.has(slot.hora_inicio)) {
-        throw new ConflictException(
-          `El horario ${slot.hora_inicio}:00 - ${slot.hora_inicio + 1}:00 ya está reservado`,
-        );
-      }
-    }
-
-    // Calcular precio por slot usando TarifaHoraria (igual que getDisponibilidad)
     const slotsConPrecio = slotsOrdenados.map((slot) => {
       const precio = this.precioParaSlot(slot.hora_inicio, tarifas, precioDiurno, precioNocturno, horaCambio);
       return { hora_inicio: slot.hora_inicio, hora_fin: slot.hora_inicio + 1, precio };
@@ -85,26 +73,51 @@ export class ReservasService {
     const montoTotal = slotsConPrecio.reduce((sum, s) => sum + s.precio, 0);
     const hora_inicio = slotsOrdenados[0].hora_inicio;
     const hora_fin = slotsOrdenados[slotsOrdenados.length - 1].hora_inicio + 1;
-
     const estadoInicial = dto.comprobante_url ? 'validando' : 'pendiente_pago';
 
-    const reserva = await this.prisma.reserva.create({
-      data: {
-        cancha_id,
-        cliente_nombre: dto.cliente_nombre,
-        telefono: dto.telefono,
-        fecha: fechaDate,
-        hora_inicio,
-        hora_fin,
-        estado: estadoInicial,
-        monto: montoTotal,
-        slots: slotsConPrecio,
-        ...(dto.user_id ? { user_id: dto.user_id } : {}),
-        ...(dto.comprobante_url ? { comprobante_url: dto.comprobante_url } : {}),
-      },
-      include: { cancha: true },
-    });
+    // Transacción serializable: verifica conflictos y crea la reserva atómicamente.
+    // Previene double-booking ante requests concurrentes para el mismo slot.
+    const reserva = await this.prisma.$transaction(async (tx) => {
+      const reservasActivas = await tx.reserva.findMany({
+        where: { cancha_id, fecha: fechaDate, estado: { in: ['confirmada', 'validando', 'pendiente_pago'] } },
+        select: { hora_inicio: true, hora_fin: true, slots: true },
+      });
 
+      const horasOcupadas = new Set<number>();
+      for (const r of reservasActivas) {
+        const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+        const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+        for (const s of rangos) {
+          for (let h = s.hora_inicio; h < s.hora_fin; h++) horasOcupadas.add(h);
+        }
+      }
+      for (const slot of slotsOrdenados) {
+        if (horasOcupadas.has(slot.hora_inicio)) {
+          throw new ConflictException(
+            `El horario ${slot.hora_inicio}:00 - ${slot.hora_inicio + 1}:00 ya está reservado`,
+          );
+        }
+      }
+
+      return tx.reserva.create({
+        data: {
+          cancha_id,
+          cliente_nombre: dto.cliente_nombre,
+          telefono: dto.telefono,
+          fecha: fechaDate,
+          hora_inicio,
+          hora_fin,
+          estado: estadoInicial,
+          monto: montoTotal,
+          slots: slotsConPrecio,
+          ...(dto.user_id ? { user_id: dto.user_id } : {}),
+          ...(dto.comprobante_url ? { comprobante_url: dto.comprobante_url } : {}),
+        },
+        include: { cancha: true },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    this.invalidarDisp(cancha_id, fechaDate);
     this.eventsGateway.emitReservaCreada(reserva);
 
     const horaLabel = `${hora_inicio}:00 - ${hora_fin}:00`;
@@ -155,9 +168,10 @@ export class ReservasService {
 
   async misReservas(telefono: string) {
     const cleanTelefono = telefono.replace(/\D/g, '').slice(-9);
+    // endsWith usa el índice existente en telefono (vs contains que hacía LIKE '%..%')
     return this.prisma.reserva.findMany({
       where: {
-        telefono: { contains: cleanTelefono },
+        telefono: { endsWith: cleanTelefono },
       },
       include: { cancha: true },
       orderBy: { created_at: 'desc' },
@@ -188,6 +202,7 @@ export class ReservasService {
       },
       include: { cancha: true },
     });
+    this.invalidarDisp(reserva.cancha_id, reserva.fecha);
     this.eventsGateway.emitReservaActualizada(updated);
     return updated;
   }
@@ -205,6 +220,7 @@ export class ReservasService {
       include: { cancha: true },
     });
 
+    this.invalidarDisp(reserva.cancha_id, reserva.fecha);
     this.eventsGateway.emitReservaActualizada(updated);
     return updated;
   }
@@ -216,58 +232,64 @@ export class ReservasService {
       throw new BadRequestException('Esta reserva no puede ser aprobada');
     }
 
-    const reservasConfirmadas = await this.prisma.reserva.findMany({
-      where: { cancha_id: reserva.cancha_id, fecha: reserva.fecha, estado: { in: ['confirmada', 'validando'] }, id: { not: id } },
-      select: { hora_inicio: true, hora_fin: true, slots: true },
-    });
-    const horasConfirmadas = new Set<number>();
-    for (const r of reservasConfirmadas) {
-      const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
-      const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
-      for (const s of rangos) {
-        for (let h = s.hora_inicio; h < s.hora_fin; h++) horasConfirmadas.add(h);
-      }
-    }
-    const reservaSlots = Array.isArray(reserva.slots) && (reserva.slots as any[]).length > 0
-      ? reserva.slots as any[]
-      : [{ hora_inicio: reserva.hora_inicio, hora_fin: reserva.hora_fin }];
-    for (const s of reservaSlots) {
-      for (let h = s.hora_inicio; h < s.hora_fin; h++) {
-        if (horasConfirmadas.has(h)) {
-          throw new ConflictException('Hay un conflicto de horario con otra reserva confirmada');
+    // Transacción serializable: verifica conflictos y confirma atómicamente.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const reservasConfirmadas = await tx.reserva.findMany({
+        where: { cancha_id: reserva.cancha_id, fecha: reserva.fecha, estado: { in: ['confirmada', 'validando'] }, id: { not: id } },
+        select: { hora_inicio: true, hora_fin: true, slots: true },
+      });
+      const horasConfirmadas = new Set<number>();
+      for (const r of reservasConfirmadas) {
+        const rSlots = Array.isArray(r.slots) && (r.slots as any[]).length > 0 ? r.slots as any[] : null;
+        const rangos = rSlots ?? [{ hora_inicio: r.hora_inicio, hora_fin: r.hora_fin }];
+        for (const s of rangos) {
+          for (let h = s.hora_inicio; h < s.hora_fin; h++) horasConfirmadas.add(h);
         }
       }
-    }
+      const reservaSlots = Array.isArray(reserva.slots) && (reserva.slots as any[]).length > 0
+        ? reserva.slots as any[]
+        : [{ hora_inicio: reserva.hora_inicio, hora_fin: reserva.hora_fin }];
+      for (const s of reservaSlots) {
+        for (let h = s.hora_inicio; h < s.hora_fin; h++) {
+          if (horasConfirmadas.has(h)) {
+            throw new ConflictException('Hay un conflicto de horario con otra reserva confirmada');
+          }
+        }
+      }
 
-    const updated = await this.prisma.reserva.update({
-      where: { id },
-      data: { estado: 'confirmada' },
-      include: { cancha: true },
-    });
-
-    // Acumular puntos si la reserva tiene usuario asociado
-    if (reserva.user_id) {
-      await this.prisma.user.update({
-        where: { id: reserva.user_id },
-        data: { puntos: { increment: 10 } },
+      const result = await tx.reserva.update({
+        where: { id },
+        data: { estado: 'confirmada' },
+        include: { cancha: true },
       });
-      await this.prisma.puntosHistorial.create({
-        data: {
-          userId: reserva.user_id,
-          puntos: 10,
-          motivo: `Reserva confirmada #${id}`,
-          reservaId: id,
-        },
-      });
-    }
 
+      if (reserva.user_id) {
+        await tx.user.update({
+          where: { id: reserva.user_id },
+          data: { puntos: { increment: 10 } },
+        });
+        await tx.puntosHistorial.create({
+          data: {
+            userId: reserva.user_id,
+            puntos: 10,
+            motivo: `Reserva confirmada #${id}`,
+            reservaId: id,
+          },
+        });
+      }
+
+      return result;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    this.invalidarDisp(reserva.cancha_id, reserva.fecha);
     this.eventsGateway.emitReservaConfirmada(updated);
     return updated;
   }
 
   async eliminar(id: number) {
-    await this.findOne(id);
+    const reserva = await this.findOne(id);
     await this.prisma.reserva.delete({ where: { id } });
+    this.invalidarDisp(reserva.cancha_id, reserva.fecha);
     return { ok: true };
   }
 
@@ -322,6 +344,7 @@ export class ReservasService {
       include: { cancha: true },
     });
 
+    this.invalidarDisp(reserva.cancha_id, reserva.fecha);
     this.eventsGateway.emitReservaRechazada(updated);
     return updated;
   }

@@ -9,7 +9,7 @@ import {
   agregarFotoCancha, eliminarFotoCancha,
   crearTarifa, actualizarTarifa, eliminarTarifa,
 } from '../lib/api'
-import { useSocket } from '../hooks/useSocket'
+import { useSocket, useAdminRoom } from '../hooks/useSocket'
 import { usePwaInstall } from '../hooks/usePwaInstall'
 import { THEMES, applyTheme } from '../themes'
 
@@ -1675,7 +1675,6 @@ export default function AdminPanel() {
   const [notification, setNotification] = useState(null)
   const { canInstall, install, isIOS } = usePwaInstall()
   const [showIosHint, setShowIosHint] = useState(false)
-  const notifiedRef = useRef(null)
   const soundEnabledRef = useRef(localStorage.getItem('admin_sound') === '1')
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('admin_sound') === '1')
 
@@ -1697,31 +1696,16 @@ export default function AdminPanel() {
     setTimeout(() => setNotification(null), 3500)
   }, [])
 
-  // Polling cada 15 segundos para detectar nuevas reservas (sonido + toast)
-  useEffect(() => {
-    const poll = async () => {
-      console.log('[POLL] revisando reservas...')
-      try {
-        const { data } = await getTodasReservas({ estado: 'pendiente_pago' })
-        const { data: dataEfectivo } = await getTodasReservas({ estado: 'pendiente_efectivo' })
-        const allData = [...data, ...dataEfectivo]
-        if (notifiedRef.current === null) {
-          notifiedRef.current = new Set(allData.map(r => r.id))
-          return
-        }
-        const nuevas = allData.filter(r => !notifiedRef.current.has(r.id))
-        if (nuevas.length > 0) {
-          if (soundEnabledRef.current) playNotificationSound()
-          const nombres = nuevas.map(r => r.cliente_nombre).join(', ')
-          showNotification(`🏟️ Nueva reserva de ${nombres}`, 'info')
-        }
-        notifiedRef.current = new Set(allData.map(r => r.id))
-      } catch {}
-    }
-    poll()
-    const id = setInterval(poll, 15000)
-    return () => clearInterval(id)
-  }, [showNotification])
+  // Une este panel a la sala admin (eventos de gestión solo llegan a admins autenticados)
+  useAdminRoom()
+
+  // Notificación de sonido vía WebSocket (reemplaza el polling de 15s)
+  useSocket({
+    admin_reserva_creada: (reserva) => {
+      if (soundEnabledRef.current) playNotificationSound()
+      showNotification(`🏟️ Nueva reserva de ${reserva.cliente_nombre}`, 'info')
+    },
+  })
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token')
